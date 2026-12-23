@@ -1,0 +1,959 @@
+{
+    "label":  "after",
+    "runs":  3,
+    "memoryGb":  64,
+    "medians":  [
+                    {
+                        "state":  "opened",
+                        "ram":  84.5,
+                        "reserved":  203.6,
+                        "cpuMs":  1282
+                    },
+                    {
+                        "state":  "open",
+                        "ram":  85.3,
+                        "reserved":  206.5,
+                        "cpuMs":  94
+                    },
+                    {
+                        "state":  "busy",
+                        "ram":  152,
+                        "reserved":  314.2,
+                        "cpuMs":  0
+                    },
+                    {
+                        "state":  "tray",
+                        "ram":  10.3,
+                        "reserved":  265.2,
+                        "cpuMs":  610
+                    },
+                    {
+                        "state":  "tray-10min",
+                        "ram":  21.6,
+                        "reserved":  265,
+                        "cpuMs":  687
+                    },
+                    {
+                        "state":  "reopened",
+                        "ram":  51.6,
+                        "reserved":  296,
+                        "cpuMs":  250
+                    }
+                ],
+    "reopen":  [
+                   {
+                       "after":  "a moment",
+                       "visibleMs":  12,
+                       "drawnMs":  40
+                   },
+                   {
+                       "after":  "the tray wait",
+                       "visibleMs":  24,
+                       "drawnMs":  57
+                   }
+               ],
+    "samples":  [
+                    {
+                        "run":  1,
+                        "state":  "opened",
+                        "ram":  84.1,
+                        "reserved":  203.6,
+                        "cpuMs":  1391,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  6,
+                                              "reserved":  8.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  22.3,
+                                              "reserved":  30
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.7,
+                                              "reserved":  2.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  27.2,
+                                              "reserved":  115.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  7,
+                                              "reserved":  12
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.8,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  17.1,
+                                              "reserved":  27.7
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  2,
+                        "state":  "opened",
+                        "ram":  87.7,
+                        "reserved":  206.8,
+                        "cpuMs":  1282,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  6.1,
+                                              "reserved":  8.4
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  23,
+                                              "reserved":  30.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.7,
+                                              "reserved":  2.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  27.1,
+                                              "reserved":  115.6
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  7,
+                                              "reserved":  12
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.8,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  20,
+                                              "reserved":  30.1
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  3,
+                        "state":  "opened",
+                        "ram":  84.5,
+                        "reserved":  203.4,
+                        "cpuMs":  1095,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  6.1,
+                                              "reserved":  8.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  21.2,
+                                              "reserved":  27.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.7,
+                                              "reserved":  2.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  28.6,
+                                              "reserved":  118
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  7,
+                                              "reserved":  12
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.8,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  17.1,
+                                              "reserved":  26.9
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  1,
+                        "state":  "open",
+                        "ram":  84.9,
+                        "reserved":  205.5,
+                        "cpuMs":  62,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  6,
+                                              "reserved":  8.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  22.4,
+                                              "reserved":  31.1
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.7,
+                                              "reserved":  2.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  27.2,
+                                              "reserved":  115.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  7,
+                                              "reserved":  12
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.8,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  17.8,
+                                              "reserved":  28.4
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  2,
+                        "state":  "open",
+                        "ram":  88.6,
+                        "reserved":  207.5,
+                        "cpuMs":  94,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  6.2,
+                                              "reserved":  8.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  22.9,
+                                              "reserved":  30.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.7,
+                                              "reserved":  2.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  27.2,
+                                              "reserved":  115.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  7,
+                                              "reserved":  12
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.8,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  20.8,
+                                              "reserved":  30.8
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  3,
+                        "state":  "open",
+                        "ram":  85.3,
+                        "reserved":  206.5,
+                        "cpuMs":  109,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  6.1,
+                                              "reserved":  8.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  23.2,
+                                              "reserved":  31.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.7,
+                                              "reserved":  2.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  26.7,
+                                              "reserved":  115.4
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  6.9,
+                                              "reserved":  11.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.8,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  17.9,
+                                              "reserved":  28.6
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  1,
+                        "state":  "busy",
+                        "ram":  152,
+                        "reserved":  313.5,
+                        "cpuMs":  0,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  7.2,
+                                              "reserved":  9.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  23.7,
+                                              "reserved":  32.5
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.2,
+                                              "reserved":  3.6
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  34.6,
+                                              "reserved":  164.1
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  7,
+                                              "reserved":  12
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.8,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  74.5,
+                                              "reserved":  84.8
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  2,
+                        "state":  "busy",
+                        "ram":  155.1,
+                        "reserved":  319.5,
+                        "cpuMs":  0,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  7.4,
+                                              "reserved":  9.6
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  24.3,
+                                              "reserved":  33.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.2,
+                                              "reserved":  3.6
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  34.5,
+                                              "reserved":  165.1
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  7,
+                                              "reserved":  11.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.8,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  76.9,
+                                              "reserved":  88.9
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  3,
+                        "state":  "busy",
+                        "ram":  151.4,
+                        "reserved":  314.2,
+                        "cpuMs":  0,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  7.3,
+                                              "reserved":  9.6
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  23.3,
+                                              "reserved":  32
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.7,
+                                              "reserved":  2.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  35.1,
+                                              "reserved":  165.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  7.1,
+                                              "reserved":  12
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.8,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  74.1,
+                                              "reserved":  84.8
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  1,
+                        "state":  "tray",
+                        "ram":  8.6,
+                        "reserved":  262.5,
+                        "cpuMs":  610,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  2,
+                                              "reserved":  9.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.8,
+                                              "reserved":  32.4
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  3.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.6,
+                                              "reserved":  144.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  0.3,
+                                              "reserved":  12.1
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  0,
+                                              "reserved":  7.1
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1,
+                                              "reserved":  53.4
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  2,
+                        "state":  "tray",
+                        "ram":  11,
+                        "reserved":  266.8,
+                        "cpuMs":  720,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  2.1,
+                                              "reserved":  9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.1,
+                                              "reserved":  33.1
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  3.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.4,
+                                              "reserved":  145.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  0.3,
+                                              "reserved":  11.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  0,
+                                              "reserved":  7.1
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  3.2,
+                                              "reserved":  56.6
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  3,
+                        "state":  "tray",
+                        "ram":  10.3,
+                        "reserved":  265.2,
+                        "cpuMs":  609,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  2.2,
+                                              "reserved":  9.5
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  32.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  3.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.3,
+                                              "reserved":  145.4
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  0.3,
+                                              "reserved":  11.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  0,
+                                              "reserved":  7.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  2.7,
+                                              "reserved":  54.9
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  1,
+                        "state":  "tray-10min",
+                        "ram":  20.9,
+                        "reserved":  263.1,
+                        "cpuMs":  687,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  3.7,
+                                              "reserved":  9.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  5.6,
+                                              "reserved":  32.6
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  3.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  3.5,
+                                              "reserved":  144.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  12
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  0.7,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  3.6,
+                                              "reserved":  53.5
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  2,
+                        "state":  "tray-10min",
+                        "ram":  21.6,
+                        "reserved":  267.2,
+                        "cpuMs":  703,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  3.4,
+                                              "reserved":  9.5
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  5.6,
+                                              "reserved":  33
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  3.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  3.3,
+                                              "reserved":  145.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.8,
+                                              "reserved":  11.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  0.7,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  4.9,
+                                              "reserved":  56.7
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  3,
+                        "state":  "tray-10min",
+                        "ram":  22,
+                        "reserved":  265,
+                        "cpuMs":  547,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  3.3,
+                                              "reserved":  9.4
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  5.5,
+                                              "reserved":  32.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  3.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  3.4,
+                                              "reserved":  145.4
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.8,
+                                              "reserved":  11.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  0.8,
+                                              "reserved":  7.4
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  5.3,
+                                              "reserved":  55
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  1,
+                        "state":  "reopened",
+                        "ram":  53.3,
+                        "reserved":  296,
+                        "cpuMs":  296,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  4.5,
+                                              "reserved":  9.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  13,
+                                              "reserved":  33.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  3.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  12.3,
+                                              "reserved":  176.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  3.4,
+                                              "reserved":  12.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.6,
+                                              "reserved":  7.4
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  16.6,
+                                              "reserved":  52.9
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  2,
+                        "state":  "reopened",
+                        "ram":  50,
+                        "reserved":  296.5,
+                        "cpuMs":  250,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  4.5,
+                                              "reserved":  9.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  11.8,
+                                              "reserved":  33.3
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  3.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  11.9,
+                                              "reserved":  175.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  3,
+                                              "reserved":  11.8
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.2,
+                                              "reserved":  7.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  15.7,
+                                              "reserved":  56
+                                          }
+                                      ]
+                    },
+                    {
+                        "run":  3,
+                        "state":  "reopened",
+                        "ram":  51.6,
+                        "reserved":  295.1,
+                        "cpuMs":  219,
+                        "processes":  [
+                                          {
+                                              "name":  "kinlink-after",
+                                              "ram":  4.4,
+                                              "reserved":  9.7
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  12.7,
+                                              "reserved":  33.6
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.9,
+                                              "reserved":  3.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  12.1,
+                                              "reserved":  175.2
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  3.2,
+                                              "reserved":  11.9
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  1.6,
+                                              "reserved":  7.4
+                                          },
+                                          {
+                                              "name":  "msedgewebview2",
+                                              "ram":  15.7,
+                                              "reserved":  54.1
+                                          }
+                                      ]
+                    }
+                ],
+    "opens":  [
+                  {
+                      "run":  1,
+                      "after":  "a moment",
+                      "visibleMs":  10,
+                      "drawnMs":  29
+                  },
+                  {
+                      "run":  2,
+                      "after":  "a moment",
+                      "visibleMs":  11,
+                      "drawnMs":  28
+                  },
+                  {
+                      "run":  3,
+                      "after":  "a moment",
+                      "visibleMs":  12,
+                      "drawnMs":  45
+                  },
+                  {
+                      "run":  1,
+                      "after":  "a moment",
+                      "visibleMs":  10,
+                      "drawnMs":  28
+                  },
+                  {
+                      "run":  2,
+                      "after":  "a moment",
+                      "visibleMs":  16,
+                      "drawnMs":  48
+                  },
+                  {
+                      "run":  3,
+                      "after":  "a moment",
+                      "visibleMs":  15,
+                      "drawnMs":  36
+                  },
+                  {
+                      "run":  1,
+                      "after":  "a moment",
+                      "visibleMs":  9,
+                      "drawnMs":  39
+                  },
+                  {
+                      "run":  2,
+                      "after":  "a moment",
+                      "visibleMs":  10,
+                      "drawnMs":  28
+                  },
+                  {
+                      "run":  3,
+                      "after":  "a moment",
+                      "visibleMs":  13,
+                      "drawnMs":  42
+                  },
+                  {
+                      "run":  1,
+                      "after":  "a moment",
+                      "visibleMs":  16,
+                      "drawnMs":  42
+                  },
+                  {
+                      "run":  2,
+                      "after":  "a moment",
+                      "visibleMs":  20,
+                      "drawnMs":  62
+                  },
+                  {
+                      "run":  3,
+                      "after":  "a moment",
+                      "visibleMs":  17,
+                      "drawnMs":  40
+                  },
+                  {
+                      "run":  1,
+                      "after":  "a moment",
+                      "visibleMs":  11,
+                      "drawnMs":  50
+                  },
+                  {
+                      "run":  2,
+                      "after":  "a moment",
+                      "visibleMs":  11,
+                      "drawnMs":  30
+                  },
+                  {
+                      "run":  3,
+                      "after":  "a moment",
+                      "visibleMs":  19,
+                      "drawnMs":  47
+                  },
+                  {
+                      "run":  1,
+                      "after":  "the tray wait",
+                      "visibleMs":  116,
+                      "drawnMs":  134
+                  },
+                  {
+                      "run":  2,
+                      "after":  "the tray wait",
+                      "visibleMs":  24,
+                      "drawnMs":  57
+                  },
+                  {
+                      "run":  3,
+                      "after":  "the tray wait",
+                      "visibleMs":  19,
+                      "drawnMs":  46
+                  }
+              ]
+}

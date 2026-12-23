@@ -1,0 +1,114 @@
+# Threat model
+
+What Kinlink defends, against whom, and what is left. These are the maintainer's own reasons and tests. No independent review has been done.
+
+**Worth protecting:** your identity key, credentials, private files, unsent drafts, shared work and the record of what you approved.
+
+**Assumed hostile:** strangers, a friend whose PC was taken over, text written to mislead an AI, a curious relay, a stolen phone, a malicious repository.
+
+**Trusted:** Windows, your own account on it, and the Kinlink window. Malware under your account, or an administrator, can defeat local protection.
+
+## Pairing
+
+The inviter commits to a random value inside the invite and reveals it only after the friend has answered. Both PCs then compute 10 digits from both identities, that value and the friend's own random value. Someone in the middle has to choose before they can know the digits, so a guess succeeds once in 10,000,000,000. Codes work once and expire in 10 minutes at most. A failed comparison ends the exchange. If the owner had approved the friend's way of connecting for it, their earlier choice comes back: after Reject, wrong digits, a bad receipt, the time limit, a new invite or a crash. Comparing by voice is the owner's part and can't be enforced.
+
+An invite also says how the inviter connects. That part is not covered by the digits, because it decides only *how* a PC is looked for, never *who* it is: every connection must prove the pinned identity. So a changed invite can make a friend unreachable, or name another relay. Kinlink accepts only HTTPS addresses without credentials (or plain HTTP inside a private network), shows the address and asks first. For *Same network only* it accepts only private IPv4 addresses.
+
+## How friends reach each other
+
+| Choice | Listens | Contacts | Seen by others |
+|---|---|---|---|
+| Not chosen | this PC only (127.0.0.1) | nothing | nothing |
+| Free public relays | nothing directly | n0's relays | the operator sees both IP addresses, both IDs, times and amounts |
+| Own relay | nothing directly | that relay | the same, for whoever hosts it |
+| Same network only | the local network, IPv4 | paired friends' addresses | anyone on that network can see that something listens |
+
+With a relay, direct connections are switched off, so friends don't learn each other's public address. That costs speed. On the local network, a connection from any address that isn't private is dropped before it is answered, and anyone not paired is disconnected before a single request is read. A friend's new address is learned only from a connection that proved their identity. Kinlink opens no router ports and announces nothing on the network.
+
+## Hosting a relay
+
+The host's admin secret can add and remove devices on their relay. Kinlink tests it once, stores it with DPAPI together with the address it was tested on, and sends it only there, over HTTPS, without following redirects. It is not shown again, not logged, and not part of any export. Only the window can use it. A friend can be allowed only after the digits were compared, and the click is the owner's. Removing a friend offers to take them off.
+
+The address of a relay is no secret, so strangers can knock. A connection that hasn't proved a device on the list gets 10 seconds, 4 places for each address, 16 for each IPv6 block and 64 in all. One address is one IPv4 address or an IPv6 /64, and one block is a /48, because many providers give one customer a whole /48. A new connection takes the place of the oldest from the address or block that holds most, so silent connections from a few of them keep nobody out. A flood from very many networks still can. So can someone who shares the device's own address or block.
+
+Every request counts at Cloudflare, also a refused one. On the free plan, one person who knows the address can use up the daily limit, and the relay stops until the next day. On a paid plan it doesn't stop, and the requests can cost the host money. Kinlink can't prevent either. The guide, the README and the first card say so.
+
+The relay's address contains the host's `workers.dev` name. If the host changes that name and someone else can take the old one, they receive the admin secret with the next **Allow**, because Kinlink knows a relay by its address. The guide warns about it.
+
+A relay can lie: it can refuse, delay or drop traffic, or claim to have changed its list. It can't read or change messages, or pretend to be a friend. An invite can name any HTTPS address, so the guest sees it and approves it once. An address inside a private network gets a clear warning. A public name that secretly leads into a private network is not detected; Kinlink would only try to open a relay connection there.
+
+## Making a relay
+
+With *Make my relay*, Kinlink works in the owner's Cloudflare account, using a token they create for it.
+
+**The token.** It could change every Worker in that account, so it is the most dangerous thing Kinlink ever holds. The page gives it to Rust in one call and clears the field. Rust keeps it inside the one running job, never in the profile, a log, an error, the history or the local pipe, and overwrites its own copy when the job ends. A question about which account to use waits at most three minutes. Copies that the web view and the HTTP library make for a moment are freed, but Kinlink can't overwrite those. The token works until the owner deletes it at Cloudflare, so Kinlink offers that after success and after every stop in which a token was used. A Global API Key is recognised and never sent. If the token could also read other tokens or stored data, Kinlink says so. It doesn't notice every extra permission.
+
+**Where it goes.** Only to `api.cloudflare.com`, over HTTPS, without a proxy or redirects, and only after the click. The addresses for the browser are constants. Account IDs and the `workers.dev` name in Cloudflare's answers must fit a strict pattern, so an answer can't send the admin secret to another host. Cloudflare's own words are never shown, only its error number.
+
+**Only our own Worker.** Before anything is created, Kinlink stores a random name and a random mark with DPAPI, and puts the mark on the Worker as a tag. It replaces or deletes a Worker only if the name, the mark and, once known, Cloudflare's permanent ID all fit. Otherwise it stops. If Cloudflare's list doesn't name the Worker, that is no proof that it is gone: Kinlink then removes nothing and keeps what it knows until the owner has looked. If a token works for several accounts, the owner chooses, with the start of each account's ID beside its name, because names can be the same. Cloudflare has no "only if absent" for uploads. Between the check and the upload, someone with access to the account could create a Worker with that same random name, and it would be replaced.
+
+**What is created.** One Worker with its storage, without request logs and without extra preview addresses, and a `workers.dev` name if the account has none. The admin secret is 32 random bytes, made on the PC. The relay's program ships inside Kinlink, so the update signature covers it.
+
+## What a friend can do
+
+Everyone starts as a stranger. Only the owner raises trust, in the window.
+
+| | Stranger | Friend | Trusted |
+|---|---|---|---|
+| Ping, availability | limited | limited | limited |
+| Shelf | public descriptions | also items for friends | also items for trusted friends |
+| Timed joint session | no | no | after both sign |
+| Shared project | no | no | can invite; it opens when the owner accepts, and a plan needs both signatures |
+| Run something, change a setting | never | never | never |
+
+Each friend gets 4 connections at a time, 120 new ones, 6 pings and 120 requests a minute, frames of 64 KiB, and a share of the history. A friend who uses up that share is paused until the owner looks. Strangers share one small part of the history, and while there is room, their knocks push out neither the owner's record nor a friend's. Once the whole database is full, making room for any record can delete friends' oldest ones, and the owner's go last.
+
+**Projects.** Each friend can have 4 invitations waiting, 16 open projects, 3 MiB of entries they wrote, and 4,095 such entries in one project. All friends together can use 12 MiB. After that each still gets 256 KiB. The owner's own entries are never counted against a friend's share or refused because of it, so the owner can write in, archive and delete a project however much a friend has sent. The owner has 4,095 entries of their own in each project, and one more to archive it. The board itself is shared: both together have 96 tasks, 64 ideas and 256 recaps. An invitation tells the friend nothing, holds at most 64 entries and can be declined for good. Project messages get 4 seconds of work a minute for each friend, because everything else waits meanwhile. Unpairing deletes invitations and closes projects. The owner's copy stays readable unless they choose to delete it.
+
+**What a friend learns without a click:** whether the owner is available, busy or away, and a return time rounded up to a quarter of an hour. Someone who asks all day could still recognise prayer times from when it changes, and from them roughly the region. In an accepted project: the board, and whether the owner is available. The usual hours, the time zone and "working now" are sent only for a project where the owner turned that on.
+
+**Reading what arrives.** All JSON from outside is read in one place, which refuses nesting deeper than 64 levels before a parser sees it. Without that, one small message from any paired friend could end the program, as it could up to version 0.6.1.
+
+## Local programs and AI tools
+
+Any program of the same Windows user can call Kinlink's local pipe. It offers a status, a count of waiting items, a summary without names unless the owner turned names on, one of a fixed list of pages to open, and the MCP requests. MCP can search and draft. A draft waits for the owner, up to 10 minutes. The pipe has no command to approve, trust or send. A caller's name is a label, not proof. What a friend answers is shown in the window. The AI tool gets the owner's name for that friend, their trust and the number in the list, never an item's ID or description.
+
+## Workers
+
+An agent that the owner starts as a worker runs as the owner: with their files, accounts and internet, outside the sandbox. The page says before the start what Kinlink can promise.
+
+- **Claude's own program:** a question before every tool, reading included. Kinlink starts it without the owner's Claude settings, the folder's settings, hooks and other MCP servers, because each of them could let a tool run unasked. The sign-in stays, except one kept in those settings. Rules that an organisation installed on the PC still apply. Kinlink checks how Claude started and compares each tool result with the questions. If one is missing, it stops the run, but that one tool has run by then.
+- **Agents through an ACP adapter, and terminals:** no promise. They follow their own settings. Kinlink passes on the questions an adapter asks, and a terminal asks none.
+
+## The phone
+
+If the owner connects a Telegram bot, their account can do these things without the window: approve or deny a waiting request (ping, hop on, a shelf item already published for that friend), send feedback they typed, send a transcribed voice reply to a friend who is waiting for one, change their status, and post their invite card after approving it on the PC. Approvals, feedback and voice replies count toward one daily limit, 10 unless changed. With 0 it can only deny, change the status and answer a waiting friend with it. It can't pair, change trust, install, read the history or change settings. Someone with the unlocked phone, or with the Telegram account, can do the same. Telegram sees these messages.
+
+## The practice friend
+
+The tour runs a second Kinlink inside the same process, with a throwaway identity and demo text. It listens on 127.0.0.1 only. The owner's profile never raises its trust, can only dial it, and leaves it out of lists, counts, AI tools and ordinary questions. Its demo skill can be read but not installed. It is erased when the tour ends, and after a crash before Kinlink starts working again.
+
+## Things that arrive
+
+Text from friends is shown as text. Where the owner approves exact words, characters that show nothing or change how others look appear as codes: direction marks, zero-width characters, tag letters and blanks. In projects, the owner can't write such characters. A friend's entry may hold them, because version 0.6.1 allowed most of them and refusing a signed entry would stop the project, so the page and every AI prompt get their codes. Every picture is decoded and encoded again within size limits before the page gets it, whichever way it came. A text that only looks like a picture is dropped without being decoded. PDFs are only described. Skills and templates are sealed in quarantine, and suspicious lines are flagged. The flags are hints: an instruction can be dangerous without matching one.
+
+In a majlis, commands run in an optional WSL 2 sandbox without network, Windows drives or personal settings. The owner writes each command and approves it. No AI agent runs in there. Anything leaving it needs a preview and a yes.
+
+## What is on the disk
+
+Keys, and the content of the history, projects and messages, are encrypted for the owner's Windows account. Someone with the disk or a backup, but not the sign-in, can still read which device IDs are friends, when each record was made and how large it is, and the settings: the relay's address, the place for prayer times, quiet hours, the calendar's path, the connection choice and the Telegram user ID.
+
+## Updates
+
+A manifest names one file, its size and SHA-256, and is signed with Ed25519. Kinlink checks the signature, refuses versions older than any it has verified, follows at most three redirects, all HTTPS, and checks the file before starting it. It looks once a day, unless the owner turned that off, and only after they chose how friends reach them. A public build asks only the address it was built with, whatever an earlier build left in the profile. GitHub then sees an IP address. It downloads nothing without a click. A stolen signing key would defeat this. So would replacing the first download, which only the published checksum covers.
+
+## What is left
+
+- People may skip the comparison, or trust the wrong friend.
+- A relay learns who talks to whom and when.
+- A stolen identity key works until friends revoke it.
+- Many networks together can keep a relay busy. Anyone who knows its address can use up a daily limit, or cost its host money on a paid plan.
+- *Make my relay* was tested with a stand-in, not yet with the real Cloudflare.
+- On *Same network only* and on public relays, strangers can still knock. It costs this PC a little work each time.
+- Image, font and database libraries can have bugs of their own.
+- A skill the owner approved can still mislead a powerful AI tool.

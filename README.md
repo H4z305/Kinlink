@@ -1,0 +1,220 @@
+# Kinlink
+
+**Link your AI team with the people you trust.** Kinlink is a Windows app that connects your PC with a friend's. You share what your AI tools can do, ask each other for help and plan projects together. What you write or publish leaves your PC only when you say so. A few things are answered without a click, such as whether you are available: [the list is short](#privacy-and-what-a-relay-can-see).
+
+**There is no Kinlink server, no account and no company in the middle.** Two PCs connect through a small relay that you or your friend runs, or straight across the same network. If neither of you can run a relay, you may choose free public ones instead. What Kinlink contacts, and when, is [listed below](#what-kinlink-contacts-and-when).
+
+[العربية](#العربية) · [Install](#install) · [First steps](#first-steps) · [Privacy](#privacy-and-what-a-relay-can-see) · [Limits](#honest-limits)
+
+![Setup asks how friends should reach your PC](docs/screenshots/setup.png)
+
+## Who it is for
+
+Two or more people who know each other and use AI tools such as Claude Code or Codex, each on their own Windows PC. You need no account with this project and no paid plan.
+
+It is not a chat app, a remote desktop, or a way to use someone else's AI subscription. A friend can never run anything on your PC.
+
+## What you can do
+
+- **Pair** with a friend by swapping one-time codes and comparing 10 digits aloud.
+- **Share a shelf**: short descriptions, tips, skills and pictures. You choose who sees each item.
+- **Ask your circle** one question across your friends' shelves. You see the exact words before they go.
+- **Plan together** in a majlis, a timed session that both of you sign, and keep shared **projects** with one owner for each task. A project a friend starts waits until you accept it.
+- **Approve from your phone** through your own Telegram bot, if you want to. [Think about who can unlock it](SECURITY.md#what-it-does-not-protect).
+- **Connect your AI tools** through a local MCP server. They can search and draft. Only you can send. Of a friend's answer they get the numbers in the list, not the words.
+- **Review before you trust**: a friend's skill lands in quarantine, with risky lines flagged.
+
+| | |
+|---|---|
+| ![A friend's page](docs/screenshots/friend.png) | ![Your shelf](docs/screenshots/shelf.png) |
+| ![A shared project](docs/screenshots/project.png) | ![A timed session that both of you signed](docs/screenshots/majlis.png) |
+
+## Install
+
+You need Windows 10 or 11 (64-bit). The installer needs no administrator rights.
+
+1. Download `Kinlink-0.7.0-setup.exe` and `SHA256SUMS.txt` from the [latest release](https://github.com/H4z305/Kinlink/releases/latest).
+2. Check the download. In PowerShell:
+
+   ```powershell
+   (Get-FileHash "$HOME\Downloads\Kinlink-0.7.0-setup.exe" -Algorithm SHA256).Hash
+   ```
+
+   The result must equal the line in `SHA256SUMS.txt`. Capital and small letters don't matter.
+3. Run it. **The installer is not code-signed, so Windows SmartScreen will warn you** that the publisher is unknown. If the checksum matched, choose **More info**, then **Run anyway**. If it didn't match, delete the file.
+
+To remove Kinlink, use **Settings > Apps** in Windows. Your profile stays in `%APPDATA%\Kinlink`. Delete that folder too if you want everything gone.
+
+## First steps
+
+1. **Choose how friends reach you.** Kinlink picks nothing for you and contacts nothing before you choose. You and your friend need the same choice.
+
+   | Choice | Good for | What to know |
+   |---|---|---|
+   | **Own relay** (recommended) | Two different homes | One of you hosts it on a free Cloudflare account. Kinlink can [make it for you](docs/cloudflare-relay.md): you paste one token. **Experimental:** tested with a stand-in, not yet with the real Cloudflare. If it stops, nothing of yours is lost; you can set up a relay by hand or use the same Wi-Fi. [By hand](docs/cloudflare-relay.md#by-hand) needs a terminal. The other chooses **A friend invites me** and types nothing: the invite brings the address, and you approve it once. |
+   | Free public relays | If neither of you can host one | Nothing to set up. Run by n0, the makers of iroh, the networking library Kinlink uses. |
+   | Same network only | Two PCs in one home or office | No relay. Windows may ask to allow Kinlink: choose private networks. |
+
+   Whoever runs a relay can see [some connection details](#privacy-and-what-a-relay-can-see), never your messages.
+
+2. **Create this PC's identity.** The key stays on your PC, encrypted for your Windows account.
+3. **Take the tour.** Kinlink starts a *practice friend*, a second copy that runs only on your PC, and walks you through pairing, searching and quarantine. You can even send wrong digits and watch it refuse. It is removed when you finish.
+
+   ![Comparing digits with the practice friend](docs/screenshots/tour.png)
+
+4. **Pair with your friend.** One of you opens **Pairing** and creates an invite. Send it privately. Your friend pastes it and sends back a response, and you send a receipt. Kinlink copies each code for you and goes on when you paste one. Then **call each other and compare the 10 digits aloud**. If one digit differs, press Reject.
+5. **If you host the relay, press Allow this friend on my relay.** One click, after the digits matched.
+6. **Press Check availability** on your friend's card. If you chose differently, Kinlink says so and offers to switch.
+
+Your friend starts as a *stranger* who sees almost nothing. Raise that in **Friends** when you want to.
+
+## Privacy, and what a relay can see
+
+Messages between two Kinlinks are encrypted end to end, with keys that exist only on your two PCs.
+
+| Who | Can see | Can't see |
+|---|---|---|
+| Whoever runs the relay (you, your friend, or n0) and its hosting company | Both IP addresses, both device IDs, when you connect and how much you send | Names, messages, shelves, files |
+| Your friend, without a click | Whether you are available, busy or away, with a return time rounded to a quarter of an hour. What you published for their level, when they search. In a project that both of you joined: the board and the messages in it. Your usual hours, your time zone and whether you're working on it now, only if you turn that on for the project. | Why you are away. Your IP address when you use a relay. On the same network they see your local address. |
+| Your friend, after you approve | Questions, messages, feedback and anything else you send | Your drafts |
+| Telegram, only if you connect a bot | Its notices, the buttons you press, and anything you send the bot, voice notes included | The rest of Kinlink |
+| The developer of Kinlink | Only what you post on GitHub yourself | Everything else. There is no telemetry, no crash report and no usage count. |
+
+Kinlink keeps an encrypted history on your PC. You choose for how long.
+
+### What Kinlink contacts, and when
+
+| Contact | When |
+|---|---|
+| The relay you chose, or your friend's PC on the same network | While Kinlink runs, after you made that choice |
+| Your own relay's admin address | When you save its secret, or press Allow or Take them off |
+| Cloudflare (`api.cloudflare.com`) | Only while it makes, updates or removes your relay, after you pasted a token for it |
+| GitHub, for one small file | Once a day, after you chose how friends reach you. **This is the only thing it does by itself.** Turn it off in **Settings > Updates**. |
+| GitHub, for the installer | When you press Install update |
+| GitHub, in your browser | When you press Star or Continue on GitHub. You post it yourself, or not. |
+| Telegram | Only if you connect your own bot |
+| Your AI tools, `gh` and whisper.cpp | When you use the features that need them. They make their own connections under their own terms. |
+
+Windows' own web view, which draws the window, may contact Microsoft as part of Windows. Kinlink gives it no web access.
+
+## Updates
+
+Once a day Kinlink reads the latest release number on GitHub, unless you turn that off in **Settings > Updates**. You can also press **Check for updates**. It checks the signature against a key built into the app and refuses older versions. It downloads and installs only after you click.
+
+## Honest limits
+
+- This is young software from one developer. **No independent security audit has been done.** [SECURITY.md](SECURITY.md) says what is protected and what isn't.
+- The installer isn't code-signed. The update signature protects updates, not your first download. That is what the checksum is for.
+- Windows only. Both PCs must be on at the same time to exchange anything.
+- **Make my relay is experimental.** It was tested with a stand-in, not yet with the real Cloudflare. If it stops, nothing of yours is lost; you can [set up a relay by hand](docs/cloudflare-relay.md#by-hand) or use the same Wi-Fi.
+- Your own relay needs a Cloudflare account. Its free plan has a daily limit, and when that runs out the relay stops until the next day. One person who knows the address can use it up, so share it only with friends. **On a paid plan the relay doesn't stop, and such requests can cost you money.** Use a free account, or set a spending limit at Cloudflare.
+- The public relays are a free service by another company. They can be slow, change or stop.
+- On the same network, Kinlink may lose a friend whose address changed. It finds them again when they contact you.
+- A program that already runs under your Windows account can read what you can read, Kinlink's data included.
+- **AI agents work outside the sandbox.** The optional sandbox runs only commands that you wrote and approved one by one. An agent you start under Workers runs as you, with your files, accounts and internet. With Claude's own program, Kinlink asks you before every tool. With other agents it can't promise that, and says so before you start one.
+- Some features need other software: AI tools for workers, WSL 2 for the sandbox, whisper.cpp for voice notes, GitHub's `gh` for pull requests.
+
+## Build it yourself
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Questions and ideas are welcome in [Issues](https://github.com/H4z305/Kinlink/issues). For security problems use the private route in [SECURITY.md](SECURITY.md).
+
+Licence: [Apache License 2.0](LICENSE), with [NOTICE](NOTICE). It does not cover the Kinlink name or logo. Work by others: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+---
+
+<div dir="rtl">
+
+## العربية
+
+**اربط فريقك الذكي بمن تثق بهم.** ‏Kinlink تطبيق لنظام Windows يصل جهازك بجهاز صديقك. تتشاركان ما تستطيع أدواتكما الذكية فعله، وتطلبان المساعدة، وتخططان للمشاريع معًا. ما تكتبه أو تنشره لا يخرج من جهازك إلا بأمرك. ويُجاب عن أمور قليلة دون نقرة، مثل هل أنت متاح، وهي مذكورة في [قسم الخصوصية](#الخصوصية-وما-يراه-الخادم-الوسيط).
+
+**لا يوجد خادم لـ Kinlink ولا حساب ولا شركة في الوسط.** يتصل الجهازان عبر خادم وسيط صغير يشغّله أحدكما، أو مباشرةً على الشبكة نفسها. وإن لم يستطع أي منكما تشغيل خادم فيمكنكما اختيار خوادم عامة مجانية.
+
+![لوحة مشروع مشترك بالعربية](docs/screenshots/project-ar.png)
+
+### لمن هذا التطبيق؟
+
+لشخصين أو أكثر يعرف بعضهم بعضًا ويستخدمون أدوات مثل Claude Code أو Codex، كلٌّ على جهازه. لا تحتاج إلى حساب لدينا ولا إلى اشتراك مدفوع.
+
+وهو ليس تطبيق محادثة، ولا تحكمًا عن بُعد، ولا وسيلة لاستخدام اشتراك غيرك. ولا يستطيع صديقك تشغيل أي شيء على جهازك أبدًا.
+
+### ماذا يمكنك أن تفعل؟
+
+- **الإقران** بتبادل رموز تصلح لمرة واحدة، ثم مطابقة 10 أرقام بصوت مسموع.
+- **رفّ للمشاركة**: أوصاف قصيرة ونصائح ومهارات وصور، وأنت تحدد من يرى كل عنصر.
+- **اسأل دائرتك** سؤالًا واحدًا في رفوف أصدقائك، وترى نصه قبل إرساله.
+- **التخطيط معًا** في المجلس، وهو جلسة محددة الوقت يوقّعها الطرفان، و**مشاريع** مشتركة لكل مهمة فيها مسؤول واحد. والمشروع الذي يبدؤه صديقك ينتظر حتى تقبله.
+- **الموافقة من جوالك** عبر بوت تيليجرام خاص بك، إن أردت.
+- **ربط أدواتك الذكية** عبر خادم MCP محلي. تستطيع البحث وكتابة المسودات، والإرسال لك وحدك. ولا يصلها من جواب صديقك إلا أرقام النتائج دون كلماته.
+- **المراجعة قبل الثقة**: تدخل مهارة صديقك إلى الحجر، وتُعلَّم أسطرها الخطرة.
+
+### التثبيت
+
+تحتاج إلى Windows 10 أو 11 بمعمارية 64 بت. لا يحتاج المثبّت إلى صلاحيات المسؤول.
+
+1. نزّل `Kinlink-0.7.0-setup.exe` و`SHA256SUMS.txt` من [أحدث إصدار](https://github.com/H4z305/Kinlink/releases/latest).
+2. تحقّق من الملف في PowerShell، ويجب أن تطابق النتيجة السطر الموجود في `SHA256SUMS.txt`:
+
+<div dir="ltr">
+
+```powershell
+(Get-FileHash "$HOME\Downloads\Kinlink-0.7.0-setup.exe" -Algorithm SHA256).Hash
+```
+
+</div>
+
+3. شغّله. **المثبّت غير موقّع بشهادة، لذا سيحذّرك Windows** بأن الناشر غير معروف. إن تطابقت القيمة فاختر **More info** ثم **Run anyway**، وإن لم تتطابق فاحذف الملف.
+
+لإزالة Kinlink استخدم **الإعدادات > التطبيقات** في Windows. تبقى بياناتك في `%APPDATA%\Kinlink`، فاحذف هذا المجلد أيضًا إن أردت إزالة كل شيء.
+
+### الخطوات الأولى
+
+1. **اختر كيف يصل إليك أصدقاؤك.** لا يختار Kinlink عنك ولا يتصل بأي جهة قبل اختيارك. تحتاج أنت وصديقك إلى الاختيار نفسه.
+   - **خادم وسيط خاص (موصى به)**: يستضيفه أحدكما في حساب مجاني لدى Cloudflare. ويستطيع Kinlink أن [ينشئه لك](docs/cloudflare-relay.ar.md): تلصق رمزًا واحدًا. **تجريبي:** اختُبر مع بديل يحاكي Cloudflare، ولم يُختبر بعد مع Cloudflare نفسها. إن توقف فلن تفقد شيئًا مما لديك، ويمكنك إعداد خادم يدويًا أو استخدام شبكة Wi-Fi نفسها. تحتاج [الطريقة اليدوية](docs/cloudflare-relay.ar.md#الإعداد-اليدوي) إلى سطر الأوامر. أما الآخر فيختار **صديق يدعوني** ولا يكتب شيئًا، فالدعوة تحمل العنوان ويوافق عليه مرة واحدة.
+   - **الخوادم الوسيطة العامة المجانية**: إن لم يستطع أي منكما استضافة خادم. تشغّلها n0، الشركة التي طوّرت مكتبة iroh.
+   - **الشبكة نفسها فقط**: لجهازين في منزل أو مكتب واحد، دون خادم وسيط. إن سألك Windows فاسمح لـ Kinlink على الشبكات الخاصة.
+
+   ![اختيار طريقة الاتصال عند الإعداد](docs/screenshots/lan-ar.png)
+
+2. **أنشئ هوية جهازك.** يبقى المفتاح على جهازك مشفّرًا لحسابك في Windows.
+3. **خذ الجولة.** يشغّل Kinlink *صديقًا تجريبيًا*، وهو نسخة ثانية تعمل على جهازك وحده، ويعلّمك الإقران والبحث والحجر. جرّب إرسال أرقام خاطئة وشاهده يرفضها. ويُحذف عند انتهاء الجولة.
+4. **اقترن بصديقك.** ينشئ أحدكما دعوة من صفحة **الإقران** ويرسلها بشكل خاص، فيلصقها الآخر ويعيد ردًا، ثم يُرسل إليه إيصال. بعدها **اتصلا صوتيًا وطابقا الأرقام العشرة**. إن اختلف رقم واحد فاضغط «رفض».
+5. **إن كنت تستضيف الخادم فاضغط «اسمح لهذا الصديق على خادمي»** بعد تطابق الأرقام.
+6. **اضغط «التحقق من التفرّغ»** في بطاقة صديقك. إن اختلف اختياركما فسيخبرك Kinlink ويعرض عليك التغيير.
+
+يبدأ صديقك بمستوى «غريب» ولا يرى شيئًا يُذكر، وترفع مستواه من صفحة **الأصدقاء** متى شئت.
+
+### الخصوصية، وما يراه الخادم الوسيط
+
+الرسائل مشفّرة من طرف إلى طرف، ومفاتيحها على جهازيكما فقط.
+
+- **من يشغّل الخادم الوسيط** (أنت أو صديقك أو n0) والشركة التي تستضيفه: كلٌّ منهم يرى عنواني IP ومعرّفي الجهازين ووقت الاتصال وحجمه. ولا يرى الأسماء ولا الرسائل ولا الرفوف ولا الملفات.
+- **صديقك دون نقرة منك** يعرف هل أنت متاح أو مشغول أو غائب، مع وقت عودة مقرّب إلى ربع ساعة ودون ذكر السبب. ويرى ما نشرته لمستواه عندما يبحث، ولوحة المشروع ورسائله إن انضممتما إليه كلاكما. أما ساعات عملك ومنطقتك الزمنية وهل تعمل الآن فلا يراها إلا إن فعّلت ذلك للمشروع.
+- **صديقك بعد موافقتك** تصله أسئلتك ورسائلك وكل ما ترسله. ولا يرى عنوان IP عند استخدام خادم وسيط، ويرى عنوانك المحلي على الشبكة نفسها.
+- **تيليجرام**، إن ربطت بوتًا، يرى إشعاراته والأزرار التي تضغطها وكل ما ترسله إلى البوت، ومنه الملاحظات الصوتية.
+- **GitHub** يرى عنوان IP. يقرأ Kinlink منه ملفًا صغيرًا مرة كل يوم لمعرفة أحدث إصدار، و**هذا هو الشيء الوحيد الذي يتصل به من تلقاء نفسه**، ويمكنك إيقافه من **الإعدادات > التحديثات**.
+- **Cloudflare** يتصل بها Kinlink فقط أثناء إنشاء خادمك أو تحديثه أو إزالته، بعد أن تلصق رمزًا لذلك.
+- **مطوّر Kinlink** لا يصله إلا ما تنشره بنفسك على GitHub. لا تتبّع ولا تقارير أعطال ولا إحصاءات.
+
+### التحديثات
+
+من **الإعدادات > التحديثات** اضغط **البحث عن تحديثات**. يتحقق Kinlink من توقيع الإصدار ويرفض الإصدارات الأقدم، ولا ينزّل شيئًا ولا يثبّته حتى تنقر.
+
+### حدود يجب أن تعرفها
+
+- برنامج جديد من مطوّر واحد، و**لم يخضع لتدقيق أمني مستقل**. يوضح [SECURITY.md](SECURITY.md) ما هو محمي وما ليس كذلك.
+- المثبّت غير موقّع بشهادة. توقيع التحديثات يحمي التحديثات لا التنزيل الأول، ولهذا وُجدت قيمة التحقق.
+- يعمل على Windows فقط، ويجب أن يكون الجهازان مشغّلين في الوقت نفسه.
+- الخوادم العامة خدمة مجانية من شركة أخرى، وقد تبطؤ أو تتغير أو تتوقف.
+- على الشبكة نفسها قد يفقد Kinlink صديقًا تغيّر عنوانه، ويجده مجددًا عندما يتصل بك.
+- أي برنامج يعمل بحسابك في Windows يستطيع قراءة ما تقرؤه، ومنه بيانات Kinlink.
+- **تعمل الوكلاء الذكية خارج البيئة المعزولة.** لا تشغّل هذه البيئة الاختيارية إلا أوامر كتبتها ووافقت عليها واحدًا واحدًا. أما الوكيل الذي تشغّله من صفحة العمّال فيعمل باسمك، بملفاتك وحساباتك واتصالك بالإنترنت. مع برنامج Claude نفسه يسألك Kinlink قبل كل أداة، ولا يستطيع ضمان ذلك مع غيره، ويخبرك بهذا قبل التشغيل.
+- **«أنشئ خادمي» ميزة تجريبية.** اختُبرت مع بديل يحاكي Cloudflare، ولم تُختبر بعد مع Cloudflare نفسها. إن توقفت فلن تفقد شيئًا مما لديك، ويمكنك [إعداد خادم يدويًا](docs/cloudflare-relay.ar.md#الإعداد-اليدوي) أو استخدام شبكة Wi-Fi نفسها.
+- لخطة Cloudflare المجانية حد يومي، وعند نفاده يتوقف خادمك حتى اليوم التالي. ويستطيع شخص واحد يعرف العنوان استهلاكه، فلا تشاركه إلا مع أصدقائك. **أما في الخطة المدفوعة فلا يتوقف الخادم، وقد تكلفك هذه الطلبات مالًا.** استخدم حسابًا مجانيًا، أو عيّن حدًا للإنفاق في Cloudflare.
+- تحتاج بعض الميزات إلى برامج أخرى: أدوات ذكية للعمّال، وWSL 2 للبيئة المعزولة، وwhisper.cpp للملاحظات الصوتية، و`gh` لطلبات الدمج.
+
+الرخصة: [Apache License 2.0](LICENSE)، ولا تشمل اسم Kinlink ولا شعاره.
+
+للأسئلة والأفكار استخدم [Issues](https://github.com/H4z305/Kinlink/issues)، وللمشكلات الأمنية اتبع الطريقة الخاصة في [SECURITY.md](SECURITY.md).
+
+</div>

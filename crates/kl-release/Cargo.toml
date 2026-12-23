@@ -1,0 +1,13 @@
+# Release tooling: creates the Kinlink update key and signs update manifests. It prints only the
+# public key. Not shipped to users.
+[package]
+name="kl-release"
+version="0.0.0"
+license = "Apache-2.0"
+edition="2024"
+publish=false
+[dependencies]
+anyhow="=1.0.105"
+hex="=0.4.3"
+ring="=0.17.14"
+serde_json="=1.0.157"

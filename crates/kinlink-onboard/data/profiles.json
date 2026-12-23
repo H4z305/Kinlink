@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "strict": {
+    "warnPercent": null,
+    "stopOnUnknown": true,
+    "providerStops": true,
+    "peerLimits": true,
+    "jobBounds": true,
+    "routing": {
+      "trivial": [
+        "codex",
+        "low",
+        "light"
+      ],
+      "everyday": [
+        "codex",
+        "low",
+        "light"
+      ],
+      "architecture": [
+        "codex",
+        "low",
+        "light"
+      ],
+      "security": [
+        "codex",
+        "low",
+        "light"
+      ],
+      "ui": [
+        "claude",
+        "low",
+        "light"
+      ],
+      "review": [
+        "claude",
+        "low",
+        "light"
+      ],
+      "review_alt": [
+        "codex",
+        "low",
+        "light"
+      ]
+    },
+    "models": {
+      "codex": [
+        "gpt-6-luna",
+        "gpt-6.2-sol",
+        "gpt-6.3-astra"
+      ],
+      "claude": [
+        "claude-haiku-4-5",
+        "claude-sonnet-4-6",
+        "claude-opus-4-6"
+      ]
+    }
+  },
+  "balanced": {
+    "warnPercent": 70,
+    "stopOnUnknown": false,
+    "providerStops": true,
+    "peerLimits": true,
+    "jobBounds": true,
+    "routing": {
+      "trivial": [
+        "codex",
+        "low",
+        "light"
+      ],
+      "everyday": [
+        "codex",
+        "medium",
+        "medium"
+      ],
+      "architecture": [
+        "codex",
+        "high",
+        "heavy"
+      ],
+      "security": [
+        "codex",
+        "high",
+        "heavy"
+      ],
+      "ui": [
+        "claude",
+        "high",
+        "heavy"
+      ],
+      "review": [
+        "claude",
+        "medium",
+        "medium"
+      ],
+      "review_alt": [
+        "codex",
+        "medium",
+        "medium"
+      ]
+    },
+    "models": {
+      "codex": [
+        "gpt-6-luna",
+        "gpt-6.2-sol",
+        "gpt-6.3-astra"
+      ],
+      "claude": [
+        "claude-haiku-4-5",
+        "claude-sonnet-4-6",
+        "claude-opus-4-6"
+      ]
+    }
+  },
+  "unlimited": {
+    "warnPercent": null,
+    "stopOnUnknown": false,
+    "providerStops": true,
+    "peerLimits": true,
+    "jobBounds": true,
+    "routing": {
+      "trivial": [
+        "codex",
+        "high",
+        "heavy"
+      ],
+      "everyday": [
+        "codex",
+        "high",
+        "heavy"
+      ],
+      "architecture": [
+        "codex",
+        "high",
+        "heavy"
+      ],
+      "security": [
+        "codex",
+        "high",
+        "heavy"
+      ],
+      "ui": [
+        "claude",
+        "high",
+        "heavy"
+      ],
+      "review": [
+        "claude",
+        "high",
+        "heavy"
+      ],
+      "review_alt": [
+        "codex",
+        "high",
+        "heavy"
+      ]
+    },
+    "models": {
+      "codex": [
+        "gpt-6-luna",
+        "gpt-6.2-sol",
+        "gpt-6.3-astra"
+      ],
+      "claude": [
+        "claude-haiku-4-5",
+        "claude-sonnet-4-6",
+        "claude-opus-4-6"
+      ]
+    }
+  }
+}

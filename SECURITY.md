@@ -1,0 +1,46 @@
+# Security
+
+## Report a problem privately
+
+Please don't open a public issue. On the [Security page](https://github.com/H4z305/Kinlink/security) choose **Report a vulnerability**. Only the maintainer sees it. Say which version you use, what an attacker needs, and how to reproduce it with test profiles.
+
+This is a one-person project: expect a first answer within about a week. There is no bug bounty. Please test only on your own PCs, never against another person's Kinlink or a relay you don't run.
+
+Only the latest release gets fixes.
+
+## What Kinlink protects
+
+- **Who you talk to.** Each PC has its own key. Pairing swaps one-time codes, then both people compare 10 digits aloud. Someone who changes the codes on the way ends up with different digits.
+- **What you say.** Traffic between two Kinlinks is encrypted end to end (QUIC with TLS 1.3, through the iroh library). A relay passes it on without being able to read it.
+- **What a friend can do.** A friend can ping you, search what you published for their level, and ask. A trusted friend can invite you to a project, which does nothing until you accept. They can't run anything, change a setting or raise their own trust.
+- **What your AI tools can do.** They get a local MCP server that can search and draft. Sending needs your approval. They have no approve or trust command, and of a friend's answer they get only whose it is, how far you trust them and its number in the list.
+- **What a worker may do, with Claude's own program.** Kinlink asks you before every tool, also before reading a file. Your own Claude settings, hooks and MCP servers are left out for this. Kinlink stops a run in which a tool was used unasked.
+- **Your keys and the content of your history.** They are encrypted for your Windows account (DPAPI). What stays readable to someone who has your disk is listed below.
+- **Updates.** A release must carry a valid signature from the key built into the app, be newer than any version seen before, and match its signed checksum.
+- **Things that arrive.** Pictures are rebuilt before you see them, PDFs are never opened, and a friend's skill stays in quarantine until you have read it. Messages that are nested too deeply are refused before they are read.
+
+## What it does not protect
+
+- **A PC that is already compromised.** A program under your Windows account can read what you can read.
+- **Who and when, from someone who has your disk or a backup.** The history file shows friends' device IDs, and the time and size of each record, without a key. Your settings are plain files too: the relay's address, the place for prayer times, quiet hours, the calendar's path and your Telegram user ID.
+- **An unlocked phone, or your Telegram account,** if you connected a bot. Whoever has it can approve waiting requests and send feedback up to your daily limit, answer a friend who pinged you, change your status and post your invite card. They can't change trust, pair, install or read your history. With a daily limit of 0 the phone approves nothing and sends nothing but your status.
+- **When you are away.** Friends aren't told why. Someone whose Kinlink asks all day could still recognise prayer times, and from them roughly where you are.
+- **What an agent does as a worker,** other than Claude's own program. It follows its own settings, and Kinlink sees only the questions it chooses to ask. AI agents don't run inside the sandbox.
+- **Your first download.** The installer isn't code-signed. Compare the checksum.
+- **Who you talk to, from the relay's operator.** They see both IP addresses, both device IDs, times and amounts.
+- **Your local address, from a friend** when you choose *Same network only*. That choice also makes Kinlink listen on your local network. It answers only private addresses and drops anyone you haven't paired with.
+- **Something you already sent.** Revoking a friend can't take it back.
+- **Skipped digits.** If you accept without comparing them aloud, pairing proves nothing.
+- **An AI tool that a reviewed skill misleads.** The flags are hints, not proof.
+
+No independent audit has been done. The full reasoning, with limits and known risks, is in [docs/threat-model.md](docs/threat-model.md).
+
+## Before you use your own relay
+
+Whoever hosts it, and the company it runs on, sees the same connection details as any other operator. Anyone who knows the address can use up the free plan's daily limit, which stops the relay until the next day. On a paid Cloudflare plan it doesn't stop, and their requests can cost the host money: use a free account, or set a spending limit there. A flood from many networks at once can keep devices out. None of them can read anything or get in. An invite can name a relay. Kinlink shows the address, warns if it points into a private network, and asks before it uses it. Accept only one your friend told you about. If you then reject the friend, or the pairing fails in any other way, your earlier choice comes back.
+
+*Make my relay* needs a Cloudflare token that can change every Worker in your account. Kinlink uses it for that one job, never saves it, and touches only the relay it made itself. Delete the token at Cloudflare afterwards, also when it didn't work: Kinlink offers the link both times. This feature is experimental: it was tested with a stand-in, not yet with the real Cloudflare.
+
+Don't change your `workers.dev` name while you host a relay. If someone else took the old name, Kinlink would send them your relay's admin secret with the next **Allow**. They still couldn't read messages, but they could take your relay's place.
+
+If you host one, its admin secret is encrypted on your PC, tied to that one address, and sent nowhere else. Adding or removing someone is always your click in the window. A friend, an AI tool or another program can't do it.

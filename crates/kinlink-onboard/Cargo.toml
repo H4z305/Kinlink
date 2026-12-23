@@ -1,0 +1,15 @@
+[package]
+name = "kinlink-onboard"
+version = "0.1.0"
+license = "Apache-2.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+kinlink-notifier = { path = "../../notifier" }
+blake3 = "1"
+serde_json = "1"
+regex = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }

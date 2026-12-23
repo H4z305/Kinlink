@@ -1,0 +1,3 @@
+# The admin secret decides who may use your relay. Use 32 or more random letters and digits, and keep a copy:
+# Kinlink asks for it once under "I host a relay".
+ADMIN_SECRET=

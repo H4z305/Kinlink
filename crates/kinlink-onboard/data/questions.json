@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 2,
+  "templateVersion": 2,
+  "questions": [
+    {
+      "id": "language",
+      "en": "Which language?",
+      "ar": "ما لغتك؟",
+      "choices": [
+        "en",
+        "ar"
+      ],
+      "multiple": false,
+      "required": true
+    },
+    {
+      "id": "ais",
+      "en": "Which assistants do you use? Select help for a guided start.",
+      "ar": "ما المساعدات التي تستخدمها؟ اختر المساعدة للبدء.",
+      "choices": [
+        "claude",
+        "codex",
+        "orca",
+        "gemini",
+        "copilot",
+        "local",
+        "mcp",
+        "help"
+      ],
+      "multiple": true,
+      "required": true
+    },
+    {
+      "id": "os",
+      "en": "Which operating system?",
+      "ar": "ما نظام التشغيل؟",
+      "choices": [
+        "windows",
+        "macos",
+        "linux"
+      ],
+      "multiple": false,
+      "required": true
+    },
+    {
+      "id": "work",
+      "en": "What kinds of work do you do? Pick all that apply.",
+      "ar": "ما أنواع العمل التي تقوم بها؟ اختر كل ما ينطبق.",
+      "choices": [
+        "coding",
+        "study",
+        "research",
+        "writing",
+        "design",
+        "content",
+        "business",
+        "data",
+        "teaching",
+        "other"
+      ],
+      "multiple": true,
+      "required": true
+    },
+    {
+      "id": "experience",
+      "en": "How familiar are you with AI?",
+      "ar": "ما مستوى خبرتك بالذكاء الاصطناعي؟",
+      "choices": [
+        "new",
+        "some",
+        "power"
+      ],
+      "multiple": false,
+      "required": true
+    },
+    {
+      "id": "subscriptions",
+      "en": "Confirm plans manually. Installed tools do not establish billing.",
+      "ar": "أكد الاشتراكات يدويا. وجود الأداة لا يثبت الاشتراك.",
+      "choices": [
+        "none",
+        "unknown",
+        "claude",
+        "codex",
+        "openai",
+        "google",
+        "github",
+        "orca",
+        "api",
+        "local"
+      ],
+      "multiple": true,
+      "required": true
+    },
+    {
+      "id": "budget",
+      "en": "How should usage be managed?",
+      "ar": "كيف تريد إدارة الاستهلاك؟",
+      "choices": [
+        "strict",
+        "balanced",
+        "unlimited"
+      ],
+      "multiple": false,
+      "required": true
+    },
+    {
+      "id": "privacy",
+      "en": "Where may work be processed?",
+      "ar": "أين تسمح بمعالجة العمل؟",
+      "choices": [
+        "local",
+        "approved"
+      ],
+      "multiple": false,
+      "required": true
+    },
+    {
+      "id": "notification",
+      "en": "Where should notices arrive?",
+      "ar": "أين تريد استلام التنبيهات؟",
+      "choices": [
+        "inbox",
+        "desktop",
+        "telegram",
+        "ntfy"
+      ],
+      "multiple": false,
+      "required": true
+    },
+    {
+      "id": "workspace",
+      "en": "Keep your workspace, preview changes or create one?",
+      "ar": "هل تريد الإبقاء على المساحة أو معاينة التغييرات أو إنشاء مساحة؟",
+      "choices": [
+        "keep",
+        "preview",
+        "create"
+      ],
+      "multiple": false,
+      "required": false,
+      "default": "create"
+    },
+    {
+      "id": "layout",
+      "en": "Which workspace layout?",
+      "ar": "أي تخطيط لمساحة العمل؟",
+      "choices": [
+        "projects",
+        "pipeline",
+        "both"
+      ],
+      "multiple": false,
+      "required": false,
+      "default": "projects"
+    },
+    {
+      "id": "scan",
+      "en": "Preview local tool names and markers?",
+      "ar": "هل تريد معاينة أسماء الأدوات المحلية ومؤشرات المشاريع؟",
+      "choices": [
+        "skip",
+        "opt-in"
+      ],
+      "multiple": false,
+      "required": false,
+      "default": "skip"
+    },
+    {
+      "id": "connect",
+      "en": "Skip pairing or review a separate invitation?",
+      "ar": "تجاوز الاقتران أم مراجعة دعوة منفصلة؟",
+      "choices": [
+        "skip",
+        "invite"
+      ],
+      "multiple": false,
+      "required": false,
+      "default": "skip"
+    },
+    {
+      "id": "review",
+      "en": "Review the file plan before confirming.",
+      "ar": "راجع خطة الملفات قبل التأكيد.",
+      "choices": [
+        "preview"
+      ],
+      "multiple": false,
+      "required": false,
+      "default": "preview"
+    }
+  ],
+  "branches": {
+    "new": "guided",
+    "power": "independent-review",
+    "strict": "dailyLimit",
+    "scan": "explicit-consent",
+    "pipeline": "stages"
+  },
+  "root": "absolute local workspace path",
+  "subscriptions": "manual",
+  "experienceDefaults": {
+    "new": {
+      "guidance": "step-by-step",
+      "skills": [
+        "example"
+      ]
+    },
+    "some": {
+      "guidance": "tradeoffs",
+      "skills": [
+        "example",
+        "review"
+      ]
+    },
+    "power": {
+      "guidance": "concise",
+      "skills": [
+        "example",
+        "review"
+      ]
+    }
+  },
+  "dailyLimit": "positive daily token ceiling, required for strict",
+  "texts": [
+    {
+      "id": "workText",
+      "en": "Describe the other work in a few words",
+      "ar": "صف العمل الآخر بكلمات قليلة",
+      "max": 120,
+      "when": {
+        "id": "work",
+        "value": "other"
+      }
+    },
+    {
+      "id": "aiText",
+      "en": "Which MCP client?",
+      "ar": "أي عميل MCP؟",
+      "max": 60,
+      "when": {
+        "id": "ais",
+        "value": "mcp"
+      }
+    },
+    {
+      "id": "planText",
+      "en": "Which other API keys or plans?",
+      "ar": "أي مفاتيح API أو اشتراكات أخرى؟",
+      "max": 60,
+      "when": {
+        "id": "subscriptions",
+        "value": "api"
+      }
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "name": "relay-worker",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "description": "",
+  "scripts": {
+    "test": "tsc"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@noble/curves": "2.5.1",
+    "@noble/hashes": "2.5.1",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "wrangler": "4.176.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261216.0",
+    "ws": "8.23.1"
+  }
+}

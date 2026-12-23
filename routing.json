@@ -1,0 +1,9 @@
+{
+ "trivial":["codex","gpt-6-luna","low","light"],
+ "everyday":["codex","gpt-6.2-sol","medium","medium"],
+ "architecture":["codex","gpt-6.3-astra","high","heavy"],
+ "security":["codex","gpt-6.3-astra","high","heavy"],
+ "ui":["claude","claude-opus-4-6","high","heavy"],
+ "review":["claude","claude-sonnet-4-6","medium","medium"],
+ "review_alt":["codex","gpt-6.2-sol","medium","medium"]
+}

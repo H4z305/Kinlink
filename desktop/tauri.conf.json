@@ -1,0 +1,20 @@
+{
+  "productName": "Kinlink",
+  "identifier": "local.kinlink.desktop",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "windows": [
+      {
+        "title": "Kinlink",
+        "dragDropEnabled": false,
+        "width": 1060,
+        "height": 760,
+        "minWidth": 540,
+        "minHeight": 520
+      }
+    ],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+# Test-only hostile peer for verify-s6-rogue.ps1. Not a default member, refuses to run
+# without debug assertions, binds and dials 127.0.0.1 only, works only inside a
+# disposable %TEMP%\kinlink-<guid> profile root.
+[package]
+name="kl-rogue"
+version="0.0.0"
+license = "Apache-2.0"
+edition="2024"
+publish=false
+[dependencies]
+iroh={version="=1.7.0",default-features=false,features=["tls-ring"]}
+tokio={version="=1.49.0",features=["full"]}
+anyhow="=1.0.105"
+blake3="=1.8.3"
+getrandom="=0.3.4"
+hex="=0.4.3"
+serde_json="=1.0.157"
+ring="=0.17.14"
+base64="0.22"
+[target.'cfg(windows)'.dependencies]
+windows-sys={version="=0.61.2",features=["Win32_Security_Cryptography","Win32_Foundation"]}

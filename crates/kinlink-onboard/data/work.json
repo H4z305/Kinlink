@@ -1,0 +1,459 @@
+{
+  "version": 2,
+  "order": [
+    "coding",
+    "study",
+    "research",
+    "writing",
+    "design",
+    "content",
+    "business",
+    "data",
+    "teaching",
+    "other"
+  ],
+  "frame": {
+    "brief": {
+      "slug": "brief",
+      "en": "Brief",
+      "ar": "الموجز",
+      "do_en": "Turn the request into a short brief: goal, audience, constraints and what done looks like.",
+      "do_ar": "حوّل الطلب إلى موجز قصير: الهدف والجمهور والقيود وشكل الإنجاز."
+    },
+    "review": {
+      "slug": "review",
+      "en": "Review",
+      "ar": "المراجعة",
+      "do_en": "Check the previous output against the brief and list every gap before anything ships.",
+      "do_ar": "قارن مخرجات المرحلة السابقة بالموجز واذكر كل نقص قبل أي تسليم."
+    },
+    "deliver": {
+      "slug": "deliver",
+      "en": "Deliver",
+      "ar": "التسليم",
+      "do_en": "Prepare the final version and a short note on what changed and what is still open.",
+      "do_ar": "جهّز النسخة النهائية مع ملاحظة قصيرة عمّا تغيّر وما بقي مفتوحا."
+    }
+  },
+  "notes_heading": {
+    "en": "Work notes",
+    "ar": "ملاحظات العمل"
+  },
+  "types": {
+    "coding": {
+      "en": "Coding",
+      "ar": "البرمجة",
+      "desc_en": "Apps, scripts and tools",
+      "desc_ar": "التطبيقات والسكربتات والأدوات",
+      "folder": "reviews",
+      "folder_en": "Review notes and checklists for code changes.",
+      "folder_ar": "ملاحظات المراجعة وقوائم التحقق لتغييرات الكود.",
+      "skill": "code-review",
+      "skill_en": "Review a change against its goal and tests",
+      "skill_ar": "مراجعة تغيير مقابل هدفه واختباراته",
+      "rule_en": "Coding: run the project's own checks before calling a change done, and keep each change small.",
+      "rule_ar": "البرمجة: شغّل فحوص المشروع قبل اعتبار التغيير منتهيا، وأبقِ كل تغيير صغيرا.",
+      "stages": [
+        {
+          "slug": "design",
+          "en": "Design",
+          "ar": "التصميم",
+          "do_en": "Sketch the change: files touched, interfaces, risks and a check for each step.",
+          "do_ar": "ارسم التغيير: الملفات المتأثرة والواجهات والمخاطر وفحصا لكل خطوة."
+        },
+        {
+          "slug": "build",
+          "en": "Build",
+          "ar": "التنفيذ",
+          "do_en": "Make the smallest change that meets the brief, then run the project's checks.",
+          "do_ar": "نفّذ أصغر تغيير يحقق الموجز ثم شغّل فحوص المشروع."
+        }
+      ]
+    },
+    "study": {
+      "en": "Study",
+      "ar": "الدراسة",
+      "desc_en": "Courses, exams and learning",
+      "desc_ar": "المقررات والاختبارات والتعلم",
+      "folder": "courses",
+      "folder_en": "One folder per course or subject, with notes and practice questions.",
+      "folder_ar": "مجلد لكل مقرر أو مادة، فيه الملاحظات وأسئلة التدريب.",
+      "skill": "study-plan",
+      "skill_en": "Turn a syllabus into a weekly study plan",
+      "skill_ar": "تحويل المنهج إلى خطة دراسة أسبوعية",
+      "rule_en": "Study: explain ideas in plain words first, then quiz me; never write graded work for me to hand in.",
+      "rule_ar": "الدراسة: اشرح الأفكار بكلمات بسيطة أولا ثم اختبرني، ولا تكتب عملا مقيّما لأسلّمه.",
+      "stages": [
+        {
+          "slug": "learn",
+          "en": "Learn",
+          "ar": "التعلم",
+          "do_en": "Summarize the material in plain words and mark what is still unclear.",
+          "do_ar": "لخّص المادة بكلمات بسيطة وعلّم ما لا يزال غامضا."
+        },
+        {
+          "slug": "practice",
+          "en": "Practice",
+          "ar": "التدريب",
+          "do_en": "Write practice questions from the summary, check my answers and list weak spots.",
+          "do_ar": "اكتب أسئلة تدريب من الملخص وصحّح إجاباتي واذكر نقاط الضعف."
+        }
+      ]
+    },
+    "research": {
+      "en": "Research",
+      "ar": "البحث",
+      "desc_en": "Reading, notes and summaries",
+      "desc_ar": "القراءة والملاحظات والملخصات",
+      "folder": "sources",
+      "folder_en": "One note per source, with the citation and what it claims.",
+      "folder_ar": "ملاحظة لكل مصدر، فيها التوثيق وما يدّعيه المصدر.",
+      "skill": "source-notes",
+      "skill_en": "Summarize a source with its citation and open questions",
+      "skill_ar": "تلخيص مصدر مع توثيقه وأسئلته المفتوحة",
+      "rule_en": "Research: cite every claim to a source you can name, and say plainly when something is unverified.",
+      "rule_ar": "البحث: انسب كل ادعاء إلى مصدر تسمّيه، وقل بوضوح حين لا يمكن التحقق من أمر ما.",
+      "stages": [
+        {
+          "slug": "gather",
+          "en": "Gather",
+          "ar": "الجمع",
+          "do_en": "Collect sources and record each with its citation and a one-line claim.",
+          "do_ar": "اجمع المصادر وسجّل لكل منها التوثيق وسطرا واحدا بما تدّعيه."
+        },
+        {
+          "slug": "synthesize",
+          "en": "Synthesize",
+          "ar": "التركيب",
+          "do_en": "Compare the sources, note agreements and conflicts, and draw only what the evidence supports.",
+          "do_ar": "قارن المصادر ودوّن الاتفاق والتعارض، واستخلص ما تسنده الأدلة فقط."
+        }
+      ]
+    },
+    "writing": {
+      "en": "Writing",
+      "ar": "الكتابة",
+      "desc_en": "Articles, reports and docs",
+      "desc_ar": "المقالات والتقارير والمستندات",
+      "folder": "drafts",
+      "folder_en": "Work in progress. Move a piece out when it is final.",
+      "folder_ar": "الأعمال قيد الكتابة. انقل القطعة إلى خارجه حين تصبح نهائية.",
+      "skill": "edit-pass",
+      "skill_en": "Edit a draft for clarity and tone, keeping my voice",
+      "skill_ar": "تحرير مسودة للوضوح والنبرة مع الحفاظ على أسلوبي",
+      "rule_en": "Writing: keep my voice, suggest edits instead of rewriting whole pieces, and flag claims that need a source.",
+      "rule_ar": "الكتابة: حافظ على أسلوبي، واقترح تعديلات بدل إعادة كتابة القطعة كلها، ونبّه إلى ما يحتاج مصدرا.",
+      "stages": [
+        {
+          "slug": "outline",
+          "en": "Outline",
+          "ar": "الهيكل",
+          "do_en": "Draft the structure: the main point, the sections and one line for each.",
+          "do_ar": "اكتب الهيكل: الفكرة الرئيسة والأقسام وسطرا لكل قسم."
+        },
+        {
+          "slug": "draft",
+          "en": "Draft",
+          "ar": "المسودة",
+          "do_en": "Write the full draft from the outline and mark every claim that needs a source.",
+          "do_ar": "اكتب المسودة كاملة من الهيكل وعلّم كل ادعاء يحتاج مصدرا."
+        }
+      ]
+    },
+    "design": {
+      "en": "Design",
+      "ar": "التصميم",
+      "desc_en": "Interfaces, visuals and reviews",
+      "desc_ar": "الواجهات والمرئيات ومراجعتها",
+      "folder": "assets",
+      "folder_en": "Briefs, references and exported files for design work.",
+      "folder_ar": "الموجزات والمراجع والملفات المصدّرة لأعمال التصميم.",
+      "skill": "design-critique",
+      "skill_en": "Check a design against its brief and accessibility",
+      "skill_ar": "فحص تصميم مقابل موجزه وإمكانية الوصول",
+      "rule_en": "Design: check contrast, text size and keyboard use on every screen, in both languages and both themes.",
+      "rule_ar": "التصميم: افحص التباين وحجم الخط والاستخدام بلوحة المفاتيح في كل شاشة، باللغتين وبالمظهرين.",
+      "stages": [
+        {
+          "slug": "explore",
+          "en": "Explore",
+          "ar": "الاستكشاف",
+          "do_en": "Collect references and sketch two or three directions with the trade-off of each.",
+          "do_ar": "اجمع المراجع وارسم اتجاهين أو ثلاثة مع مفاضلة كل منها."
+        },
+        {
+          "slug": "refine",
+          "en": "Refine",
+          "ar": "الصقل",
+          "do_en": "Take the chosen direction to a finished design and check it against the brief.",
+          "do_ar": "ابلغ بالاتجاه المختار تصميما كاملا وافحصه مقابل الموجز."
+        }
+      ]
+    },
+    "content": {
+      "en": "Content and media",
+      "ar": "المحتوى والإعلام",
+      "desc_en": "Posts, video, audio and social media",
+      "desc_ar": "المنشورات والفيديو والصوتيات ووسائل التواصل",
+      "folder": "content-plan",
+      "folder_en": "Calendar, scripts and published pieces.",
+      "folder_ar": "التقويم والنصوص والقطع المنشورة.",
+      "skill": "content-calendar",
+      "skill_en": "Plan a week of posts from one idea",
+      "skill_ar": "تخطيط أسبوع من المنشورات انطلاقا من فكرة واحدة",
+      "rule_en": "Content: never publish or schedule anything without my approval, and keep a note of where each idea came from.",
+      "rule_ar": "المحتوى: لا تنشر ولا تجدول شيئا دون موافقتي، وسجّل مصدر كل فكرة.",
+      "stages": [
+        {
+          "slug": "script",
+          "en": "Script",
+          "ar": "النص",
+          "do_en": "Write the script or copy for the piece, with the hook and the call to action.",
+          "do_ar": "اكتب نص القطعة أو محتواها مع جملة الافتتاح والدعوة إلى الإجراء."
+        },
+        {
+          "slug": "produce",
+          "en": "Produce",
+          "ar": "الإنتاج",
+          "do_en": "List what to record, design or edit, then prepare each asset for publishing.",
+          "do_ar": "اذكر ما يلزم تسجيله أو تصميمه أو مونتاجه ثم جهّز كل عنصر للنشر."
+        }
+      ]
+    },
+    "business": {
+      "en": "Business and operations",
+      "ar": "الأعمال والعمليات",
+      "desc_en": "Plans, meetings and day-to-day running",
+      "desc_ar": "الخطط والاجتماعات وسير العمل اليومي",
+      "folder": "operations",
+      "folder_en": "Processes, meeting notes and decisions.",
+      "folder_ar": "الإجراءات وملاحظات الاجتماعات والقرارات.",
+      "skill": "meeting-notes",
+      "skill_en": "Turn meeting notes into decisions and owners",
+      "skill_ar": "تحويل ملاحظات الاجتماع إلى قرارات ومسؤولين",
+      "rule_en": "Business: keep figures and names exactly as given, and never send or sign anything for me.",
+      "rule_ar": "الأعمال: أبقِ الأرقام والأسماء كما وردت تماما، ولا ترسل ولا توقّع شيئا نيابة عني.",
+      "stages": [
+        {
+          "slug": "assess",
+          "en": "Assess",
+          "ar": "التقييم",
+          "do_en": "Lay out the situation: facts, numbers, options and what each option costs.",
+          "do_ar": "اعرض الوضع: الحقائق والأرقام والخيارات وتكلفة كل خيار."
+        },
+        {
+          "slug": "plan",
+          "en": "Plan",
+          "ar": "الخطة",
+          "do_en": "Turn the chosen option into steps with an owner and a date for each.",
+          "do_ar": "حوّل الخيار المختار إلى خطوات لكل منها مسؤول وموعد."
+        }
+      ]
+    },
+    "data": {
+      "en": "Data",
+      "ar": "البيانات",
+      "desc_en": "Spreadsheets, analysis and reports",
+      "desc_ar": "الجداول والتحليل والتقارير",
+      "folder": "datasets",
+      "folder_en": "Notes about each dataset: where it came from, its columns and known problems. Keep private data out.",
+      "folder_ar": "ملاحظات عن كل مجموعة بيانات: مصدرها وأعمدتها ومشكلاتها المعروفة. أبقِ البيانات الخاصة خارجه.",
+      "skill": "data-check",
+      "skill_en": "Check a dataset's shape and quality before analysis",
+      "skill_ar": "فحص شكل مجموعة البيانات وجودتها قبل التحليل",
+      "rule_en": "Data: never invent a value to fill a gap, show the calculation behind every figure, and keep private data out of the workspace.",
+      "rule_ar": "البيانات: لا تخترع قيمة لسدّ فراغ، وأظهر العملية الحسابية خلف كل رقم، وأبقِ البيانات الخاصة خارج مساحة العمل.",
+      "stages": [
+        {
+          "slug": "clean",
+          "en": "Clean",
+          "ar": "التنظيف",
+          "do_en": "Check the data's shape, fix or flag bad rows, and record every change you make.",
+          "do_ar": "افحص شكل البيانات وأصلح الصفوف السيئة أو علّمها وسجّل كل تغيير."
+        },
+        {
+          "slug": "analyze",
+          "en": "Analyze",
+          "ar": "التحليل",
+          "do_en": "Answer the question from the cleaned data and show the calculation behind each figure.",
+          "do_ar": "أجب عن السؤال من البيانات النظيفة وأظهر الحساب خلف كل رقم."
+        }
+      ]
+    },
+    "teaching": {
+      "en": "Teaching",
+      "ar": "التدريس",
+      "desc_en": "Lessons, materials and assessment",
+      "desc_ar": "الدروس والمواد والتقويم",
+      "folder": "lessons",
+      "folder_en": "One folder per lesson or unit, with its plan and materials.",
+      "folder_ar": "مجلد لكل درس أو وحدة، فيه الخطة والمواد.",
+      "skill": "lesson-plan",
+      "skill_en": "Draft a lesson plan with objectives and a check for understanding",
+      "skill_ar": "إعداد خطة درس بأهداف وسؤال للتحقق من الفهم",
+      "rule_en": "Teaching: match the level of the learners, keep student names and details out of the workspace, and give answer keys separately.",
+      "rule_ar": "التدريس: ناسب مستوى المتعلمين، وأبقِ أسماء الطلاب وبياناتهم خارج مساحة العمل، وضع مفاتيح الإجابة منفصلة.",
+      "stages": [
+        {
+          "slug": "lesson-plan",
+          "en": "Lesson plan",
+          "ar": "خطة الدرس",
+          "do_en": "State the learning goals and sketch the lesson in timed parts.",
+          "do_ar": "حدّد أهداف التعلم وارسم الدرس في أجزاء بزمن لكل جزء."
+        },
+        {
+          "slug": "materials",
+          "en": "Materials",
+          "ar": "المواد",
+          "do_en": "Prepare the slides, handouts and questions, plus a way to check understanding.",
+          "do_ar": "جهّز الشرائح والأوراق والأسئلة مع طريقة للتحقق من الفهم."
+        }
+      ]
+    },
+    "other": {
+      "en": "Something else",
+      "ar": "مجال آخر",
+      "desc_en": "Describe it in your own words",
+      "desc_ar": "صفه بكلماتك",
+      "folder": "my-work",
+      "folder_en": "A place for this kind of work: {text}",
+      "folder_ar": "مكان لهذا النوع من العمل: {text}",
+      "skill": "my-routine",
+      "skill_en": "A routine for this kind of work: {text}",
+      "skill_ar": "إجراء لهذا النوع من العمل: {text}",
+      "rule_en": "Also: {text}. Ask me what good looks like before starting.",
+      "rule_ar": "ومنه أيضا: {text}. اسألني عن شكل الإنجاز الجيد قبل البدء.",
+      "stages": [
+        {
+          "slug": "custom",
+          "en": "{text}",
+          "ar": "{text}",
+          "do_en": "Do the part of the work described as “{text}”, following the brief.",
+          "do_ar": "نفّذ الجزء من العمل الموصوف بعبارة «{text}» وفق الموجز."
+        }
+      ]
+    }
+  },
+  "text": {
+    "pipeline": {
+      "en": {
+        "router_title": "Pipeline",
+        "router_intro": "Read this file first. It routes you to one stage at a time. Open only the stage you are working in and the files its Inputs table names.",
+        "router_cols": [
+          "Stage",
+          "What it does",
+          "Hand-off"
+        ],
+        "stage_title": "Stage {n}: {name}",
+        "inputs": "Inputs",
+        "inputs_cols": [
+          "Source",
+          "File",
+          "Section",
+          "Why"
+        ],
+        "process": "Process",
+        "outputs": "Outputs",
+        "src_request": "Your request",
+        "src_previous": "Previous stage",
+        "src_prefs": "Preferences",
+        "src_shared": "Shared notes",
+        "src_refs": "This stage's references",
+        "sec_whole": "Whole file",
+        "why_request": "What was asked for and any source material.",
+        "why_previous": "The agreed result to build on.",
+        "why_prefs": "Voice, quality bar and limits for every stage.",
+        "why_shared": "Terms and facts used across stages.",
+        "why_refs": "Examples and rules only this stage needs.",
+        "process_steps": [
+          "Read the Inputs above and nothing else.",
+          "{do}",
+          "Write the result to `output/handoff.md` for the next stage.",
+          "If something is unclear, stop and ask before going on."
+        ],
+        "process_last": [
+          "Read the Inputs above and nothing else.",
+          "{do}",
+          "Write the final result to `output/handoff.md`. Nothing leaves the workspace without the owner's approval.",
+          "If something is unclear, stop and ask before going on."
+        ],
+        "outputs_text": "Write `output/handoff.md`. It is the only file the next stage reads from this one, so edit it freely. Keep it short and complete.",
+        "outputs_last": "Write `output/handoff.md`. This is the finished result for the owner to review.",
+        "handoff": "# Hand-off\n\nNothing written yet. The stage writes its result here for the next stage.",
+        "refs": "# References\n\nPut material only this stage needs here: examples, checklists, style notes.",
+        "prefs": "# Preferences\n\nConfigure the factory, not the product. Change how every stage works here, once.\n\n## Voice and quality\nWrite how the owner writes. Prefer short, concrete sentences.\n\n## Limits\nAsk before spending money, sending messages or publishing anything.\n\n## Language\nWork in the language of the request.",
+        "pipeline_doc": "# How this pipeline works\n\nA pipeline is a set of numbered stage folders. Each stage has a CONTEXT.md contract: what it reads (Inputs), how it works (Process) and what it hands on (Outputs). The `output/` folder is the editable hand-off to the next stage.\n\n## Layers\n- L0, always loaded, about 800 tokens: CLAUDE.md and AGENTS.md.\n- L1, routing: the root CONTEXT.md.\n- L2, stage contract: the CONTEXT.md of the stage you are in.\n- L3, references and settings: `references/`, `shared/` and `_config/`.\n- L4, working files: each stage's `output/`.\n\nKeep L0 short. Change the factory (this folder, `_config/`, the stage contracts), not each product.\n\nInspired by the Interpretable Context Methodology (MIT licence, RinDig/Interpretable-Context-Methodology). No code is copied.",
+        "shared": "# Shared notes\n\nTerms, names and facts that several stages use. Keep it short and correct it when it changes.",
+        "inbox": "# Inbox\n\nDrop the request and any source material here before stage 01.",
+        "rules_add": "This workspace is a pipeline. Start at [CONTEXT.md](CONTEXT.md). Work one stage at a time: read only that stage's CONTEXT.md and the files its Inputs table names, and write the result to that stage's output/ folder.",
+        "shared_pipeline": "Start from [CONTEXT.md](CONTEXT.md) and work one stage at a time. Read only what the stage's Inputs table names. Consult [skills](skills/index.md) and [reviewed memory](memory/README.md). Keep requests in inbox/ and results in each stage's output/. No provider access without explicit approval.",
+        "readme_pipeline": "# First workspace\n\n[Start](CONTEXT.md) · [Pipeline guide](_config/pipeline.md) · [Preferences](_config/preferences.md) · [Skills](skills/index.md) · [Memory](memory/README.md) · [Rules](RULES.md)",
+        "readme_add": "\n\n[Pipeline](CONTEXT.md)"
+      },
+      "ar": {
+        "router_title": "خط العمل",
+        "router_intro": "اقرأ هذا الملف أولا، فهو يوجّهك إلى مرحلة واحدة في كل مرة. افتح المرحلة التي تعمل فيها فقط والملفات التي يسمّيها جدول المدخلات.",
+        "router_cols": [
+          "المرحلة",
+          "ما تفعله",
+          "التسليم"
+        ],
+        "stage_title": "المرحلة {n}: {name}",
+        "inputs": "المدخلات",
+        "inputs_cols": [
+          "المصدر",
+          "الملف",
+          "القسم",
+          "السبب"
+        ],
+        "process": "الإجراء",
+        "outputs": "المخرجات",
+        "src_request": "طلبك",
+        "src_previous": "المرحلة السابقة",
+        "src_prefs": "التفضيلات",
+        "src_shared": "الملاحظات المشتركة",
+        "src_refs": "مراجع هذه المرحلة",
+        "sec_whole": "الملف كاملا",
+        "why_request": "ما طُلب وأي مواد مصدرية.",
+        "why_previous": "النتيجة المتفق عليها لتبني عليها.",
+        "why_prefs": "الأسلوب ومعيار الجودة والحدود لكل المراحل.",
+        "why_shared": "مصطلحات وحقائق تُستخدم في عدة مراحل.",
+        "why_refs": "أمثلة وقواعد تحتاجها هذه المرحلة وحدها.",
+        "process_steps": [
+          "اقرأ المدخلات أعلاه ولا شيء غيرها.",
+          "{do}",
+          "اكتب النتيجة في `output/handoff.md` للمرحلة التالية.",
+          "إذا كان أمر غير واضح فتوقف واسأل قبل المتابعة."
+        ],
+        "process_last": [
+          "اقرأ المدخلات أعلاه ولا شيء غيرها.",
+          "{do}",
+          "اكتب النتيجة النهائية في `output/handoff.md`. لا يخرج شيء من مساحة العمل دون موافقة المالك.",
+          "إذا كان أمر غير واضح فتوقف واسأل قبل المتابعة."
+        ],
+        "outputs_text": "اكتب `output/handoff.md`. هو الملف الوحيد الذي تقرؤه المرحلة التالية من هذه المرحلة، فعدّله بحرية. اجعله قصيرا وكاملا.",
+        "outputs_last": "اكتب `output/handoff.md`. هذه هي النتيجة النهائية ليراجعها المالك.",
+        "handoff": "# التسليم\n\nلم يُكتب شيء بعد. تكتب المرحلة نتيجتها هنا للمرحلة التالية.",
+        "refs": "# المراجع\n\nضع هنا ما تحتاجه هذه المرحلة وحدها: أمثلة وقوائم تحقق وملاحظات أسلوب.",
+        "prefs": "# التفضيلات\n\nاضبط المصنع لا المنتج. غيّر هنا طريقة عمل كل المراحل مرة واحدة.\n\n## الأسلوب والجودة\nاكتب كما يكتب المالك، وفضّل الجمل القصيرة المحددة.\n\n## الحدود\nاسأل قبل إنفاق مال أو إرسال رسائل أو نشر أي شيء.\n\n## اللغة\nاعمل بلغة الطلب.",
+        "pipeline_doc": "# كيف يعمل خط العمل\n\nخط العمل مجموعة مجلدات مراحل مرقّمة. لكل مرحلة عقد CONTEXT.md: ما تقرؤه (المدخلات) وكيف تعمل (الإجراء) وما تسلّمه (المخرجات). مجلد `output/` هو التسليم القابل للتعديل إلى المرحلة التالية.\n\n## الطبقات\n- L0 دائمة التحميل، نحو 800 رمز: CLAUDE.md و AGENTS.md.\n- L1 التوجيه: ملف CONTEXT.md في الجذر.\n- L2 عقد المرحلة: ملف CONTEXT.md للمرحلة التي أنت فيها.\n- L3 المراجع والإعدادات: `references/` و `shared/` و `_config/`.\n- L4 ملفات العمل: مجلد `output/` لكل مرحلة.\n\nأبقِ L0 قصيرة. غيّر المصنع (هذا المجلد و `_config/` وعقود المراحل) لا كل منتج على حدة.\n\nمستوحى من منهجية السياق القابل للتفسير (رخصة MIT، RinDig/Interpretable-Context-Methodology). لم تُنسخ أي شيفرة.",
+        "shared": "# ملاحظات مشتركة\n\nمصطلحات وأسماء وحقائق تستخدمها عدة مراحل. أبقها قصيرة وصحّحها عند تغيّرها.",
+        "inbox": "# الوارد\n\nضع هنا الطلب وأي مواد مصدرية قبل المرحلة 01.",
+        "rules_add": "مساحة العمل هذه خط عمل. ابدأ من [CONTEXT.md](CONTEXT.md). اعمل على مرحلة واحدة في كل مرة: اقرأ ملف CONTEXT.md لتلك المرحلة والملفات التي يسمّيها جدول المدخلات فقط، واكتب النتيجة في مجلد output/ الخاص بها.",
+        "shared_pipeline": "ابدأ من [CONTEXT.md](CONTEXT.md) واعمل على مرحلة واحدة في كل مرة. اقرأ ما يسمّيه جدول مدخلات المرحلة فقط. راجع [المهارات](skills/index.md) و[الذاكرة المراجعة](memory/README.md). احفظ الطلبات في inbox/ والنتائج في مجلد output/ لكل مرحلة. لا تستخدم مزودا دون إذن صريح.",
+        "readme_pipeline": "# مساحة العمل\n\n[ابدأ](CONTEXT.md) · [دليل خط العمل](_config/pipeline.md) · [التفضيلات](_config/preferences.md) · [المهارات](skills/index.md) · [الذاكرة](memory/README.md) · [القواعد](RULES.md)",
+        "readme_add": "\n\n[خط العمل](CONTEXT.md)"
+      }
+    }
+  },
+  "notes": {
+    "plans": {
+      "en": "Other plans or API keys: {text}.",
+      "ar": "اشتراكات أو مفاتيح API أخرى: {text}."
+    },
+    "tools": {
+      "en": "MCP client: {text}",
+      "ar": "عميل MCP: {text}"
+    }
+  }
+}

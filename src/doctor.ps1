@@ -24,16 +24,21 @@ function Test-Private($path){
   return ($rules.Count -gt 0 -and !$extra.Count)
  }catch{return $false}
 }
+if($env:KL_PART -eq 'files'){
 $dir=Test-Private $env:KL_PROFILE
 if($dir -contains $true){'private'}
-if($dir -contains 'tightened'){'fixed-directory'}
+# A plain -contains would call the boolean true equal to any word.
+if(@($dir|Where-Object{$_ -is [string]}) -contains 'tightened'){'fixed-directory'}
 foreach($key in 'identity.key','history.key','state.sqlite'){
  $result=Test-Private (Join-Path $env:KL_PROFILE $key)
  if($result -contains $true){$key}
- if($result -contains 'tightened'){"fixed-$key"}
+ if(@($result|Where-Object{$_ -is [string]}) -contains 'tightened'){"fixed-$key"}
 }
+exit}
+if($env:KL_PART -eq 'orca'){
 try{
- $cmd=Get-Command orca -CommandType Application -ErrorAction Stop | Select-Object -First 1
+ $cmd=Get-Command orca -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+ if(!$cmd){'absent';exit}
  $status=(& $cmd.Source status --environment local 2>$null | Out-String)
  $code=$LASTEXITCODE
  $flags=Get-CimInstance Win32_Process -Filter "Name='orca.exe'" | Where-Object {$_.CommandLine -match '\bserve\b'} | ForEach-Object {$_.CommandLine}
@@ -41,7 +46,9 @@ try{
  if($detail -match '--allow-public|(?:--bind|--host|--listen|bind|listen|listening)[ =:"]+(?:https?://)?(?!127\.0\.0\.1\b|localhost\b|\[?::1\]?)[\w\[\*]|0\.0\.0\.0:'){'public'}
  elseif($code -eq 0 -and $status.Trim()){'local'}
 }catch{}
+exit}
 try{
+ if(!(Test-Path "$env:SystemRoot\System32\wsl.exe")){'absent';exit}
  $v=(& "$env:SystemRoot\System32\wsl.exe" --list --verbose 2>$null | Out-String).Replace([string][char]0,'')
- if($LASTEXITCODE -eq 0 -and $v -match '(?m)\s2\s*$'){'wsl2'}
+ if($LASTEXITCODE -eq 0 -and $v -match '(?m)\s2\s*$'){'wsl2'}else{'absent'}
 }catch{}

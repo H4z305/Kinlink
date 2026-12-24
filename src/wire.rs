@@ -1,9 +1,17 @@
 use super::*;
-use iroh::{EndpointAddr, RelayMode, endpoint::presets};
+use iroh::{EndpointAddr, RelayMode, Watcher, endpoint::{ConnectOptions, presets}};
+use reason::Goodbye;
 use std::{collections::HashSet, net::SocketAddr, time::Duration};
 use tokio::time::timeout;
 pub(crate) mod redteam;
 const ALPN: &[u8] = b"kinlink/1";
+/// The same frames, from 0.7.1 on. Both ends learn from the handshake alone that the other knows the newer requests and
+/// the numbers in `reason.rs`. An older friend offers only the first name, and nothing changes for them.
+const NEWER: &[u8] = b"kinlink/1.1";
+/// How far apart the clocks of two paired PCs may be. Windows sets a home PC's clock about once a week, and some never.
+/// The time in a message only ends its life: the pinned keys of the connection say who sent it, and `State::heard`
+/// remembers its ID for as long as it could still pass.
+pub(crate) const SKEW: u64 = 300;
 const MAX: usize = 65536;
 /// The one failure with a cause the owner can fix, so it is not left to look like a timeout.
 pub(crate) const UNREACHABLE: &str =
@@ -32,7 +40,7 @@ pub async fn bind(config: &Config, key: SecretKey, n0: bool) -> Result<Endpoint>
     let relay = mode(config, n0)?;
     let mut b = Endpoint::builder(presets::Minimal)
         .secret_key(key)
-        .alpns(vec![ALPN.to_vec()])
+        .alpns(vec![NEWER.to_vec(), ALPN.to_vec()])
         .clear_ip_transports()
         .clear_address_lookup()
         .max_tls_tickets(0);
@@ -85,6 +93,13 @@ enum Body {
         reply: Reply,
     },
     Received {},
+    /// From 0.7.1: whether the friend has set the asker to Trusted. Asked with nothing in it.
+    Standing {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        trusted: Option<bool>,
+    },
+    /// From 0.7.1: "please trust me". It only puts a question before the friend.
+    AskTrust {},
     Hop {},
     HopAccepted {},
     Ping {},
@@ -169,8 +184,6 @@ impl Envelope {
             self.v == 1
                 && self.from == remote
                 && self.to == local
-                && self.issued_at <= t + 5
-                && self.expires_at > t
                 && self.expires_at > self.issued_at
                 && self.expires_at - self.issued_at <= 300,
             "bad envelope"
@@ -178,6 +191,7 @@ impl Envelope {
         for id in [&self.task_id, &self.message.message_id] {
             ensure!(id.len() == 64 && hex::decode(id).is_ok(), "bad id")
         }
+        ensure!(self.issued_at <= t + SKEW && self.expires_at.saturating_add(SKEW) > t, Reason::ClockOff);
         Ok(())
     }
     fn limit_results(&mut self, store: &storage::Store, id: &str, query: &str) -> Result<()> {
@@ -259,7 +273,7 @@ impl State {
                     addr = addr.with_ip_addr(SocketAddr::from((*ip, peer.port)))
                 }
             }
-            ensure!(addr.ip_addrs().next().is_some(), "{UNREACHABLE}");
+            ensure!(addr.ip_addrs().next().is_some(), Reason::DifferentConnection);
         } else if peer.practice || matches!(relay, RelayMode::Disabled) {
             addr = addr.with_ip_addr(SocketAddr::from(([127, 0, 0, 1], peer.port)))
         } else {
@@ -294,8 +308,11 @@ impl State {
         if self.store.paused(&id)? {
             c.close(0u32.into(), b"unusual volume; paused");
             self.denial(&id, "connection", &[], "unusual volume; paused")?;
-            bail!("unusual volume; paused")
+            return Err(anyhow!(Reason::Paused).context("unusual volume; paused"));
         }
+        // A friend may know that this PC is busy with them. A stranger learns nothing, and 0 is all they ever get.
+        let friend = self.peers.get(&id).is_some_and(|p| !p.revoked);
+        let busy = if friend { Reason::Unknown.to_friend() } else { 0 };
         if self
             .links
             .values()
@@ -305,7 +322,7 @@ impl State {
             || self.peers.get(&id).is_none_or(|p| p.revoked)
             || self.links.len() >= 128
         {
-            c.close(0u32.into(), b"");
+            c.close(busy.into(), b"");
             #[cfg(test)]
             eprintln!("connection refused: peer slots={}, total={}, paired={}",
                 self.links.values().filter(|old| old.remote_id() == c.remote_id()).count(),
@@ -315,7 +332,7 @@ impl State {
         }
         // As many as requests: Kinlink opens one for each. Opening and closing them costs this PC work as well.
         if c.side().is_server() && !self.charge(format!("connect:{id}"), 120) {
-            c.close(0u32.into(), b"");
+            c.close(busy.into(), b"");
             self.denial(&id, "connection", &[], "too many connections")?;
             bail!("too many connections")
         }
@@ -333,13 +350,17 @@ impl State {
         if self.store.paused(&id)? {
             c.close(0u32.into(), b"unusual volume; paused");
             self.denial(&id, "connection", &[], "unusual volume; paused")?;
-            bail!("unusual volume; paused")
+            return Err(anyhow!(Reason::Paused).context("unusual volume; paused"));
         }
+        self.compare_clock(&id, q.issued_at);
         q.validate(&id, &self.id)?;
         if matches!(q.message.body, Body::Ping {}) {
             ensure!(self.charge(format!("ping:{id}"), 6), "ping limit");
         }
         check_id(seen, q)?;
+        let t = now();
+        self.heard.retain(|_, until| *until > t);
+        ensure!(self.heard.insert(q.message.message_id.clone(), q.expires_at.saturating_add(SKEW)).is_none(), "duplicate");
         let rate = self.rates.entry(id.clone()).or_default();
         let minute = now() / 60;
         if rate.0 != minute {
@@ -352,6 +373,11 @@ impl State {
             Body::Project {ref packet} => Body::ProjectReply {packet: Box::new(project::receive(self,&id,packet)?)},
             Body::Majlis { ref event } => {
                 majlis::receive(self, &id, event)?;
+                Body::Received {}
+            }
+            Body::Standing { trusted: None } => Body::Standing { trusted: Some(self.peers[&id].trust == Trust::Trusted) },
+            Body::AskTrust {} => {
+                self.trust_asked(&id)?;
                 Body::Received {}
             }
             Body::Hop {} => Body::HopAccepted {},
@@ -406,7 +432,7 @@ impl State {
         };
         let a = Envelope::new(&self.id, &id, q.task_id.clone(), body);
         match &q.message.body {
-            Body::Project { .. } | Body::Majlis { .. } => (),
+            Body::Project { .. } | Body::Majlis { .. } | Body::Standing { .. } => (),
             // Pictures stay out of the audit log; only the size is recorded.
             Body::Feedback { text, shot } => self.store.traffic(
                 &id,
@@ -426,6 +452,8 @@ impl State {
     }
 }
 pub async fn serve(c: Connection, s: Shared, from: Option<SocketAddr>) -> Result<()> {
+    // Said with the closing. Only a paired friend whose program understands it hears anything but 0.
+    let mut bye = 0;
     let result = async {
         {
             let mut st = s.lock().unwrap();
@@ -437,6 +465,7 @@ pub async fn serve(c: Connection, s: Shared, from: Option<SocketAddr>) -> Result
             }
             st.register(&c)?;
             st.met(&id, from)?;
+            st.reached(&id, !newer(&c), None, None);
         }
         let mut seen = HashSet::new();
         while let Ok((mut tx, mut rx)) = timeout(Duration::from_secs(30), c.accept_bi()).await? {
@@ -457,9 +486,12 @@ pub async fn serve(c: Connection, s: Shared, from: Option<SocketAddr>) -> Result
                         &bytes,
                         "invalid frame",
                     )?;
+                    bye = Reason::Unknown.to_friend();
                     break;
                 }
             };
+            // In this PC's own time. The friend's clock may differ.
+            let until = now() + q.expires_at.saturating_sub(q.issued_at).min(300);
             let (answer, gate, policy) = {
                 let mut st = s.lock().unwrap();
                 match st.answer(&c, &q, &mut seen) {
@@ -479,12 +511,13 @@ pub async fn serve(c: Connection, s: Shared, from: Option<SocketAddr>) -> Result
                                 a.message.body = Body::Queued {};
                                 None
                             }
-                            Some(k) => st.gate(&q.from, k, q.expires_at)?,
+                            Some(k) => st.gate(&q.from, k, until)?,
                             None => None,
                         };
                         (a, gate, st.shelf.epoch)
                     }
-                    Err(_) => {
+                    Err(e) => {
+                        bye = reason::of(&e).to_friend();
                         st.denial(&c.remote_id().to_string(), "request", &bytes, "policy")?;
                         break;
                     }
@@ -493,6 +526,7 @@ pub async fn serve(c: Connection, s: Shared, from: Option<SocketAddr>) -> Result
             if let Some(rx) = gate
                 && !rx.await.unwrap_or(false)
             {
+                bye = Reason::Unknown.to_friend();
                 break;
             }
             {
@@ -500,11 +534,11 @@ pub async fn serve(c: Connection, s: Shared, from: Option<SocketAddr>) -> Result
                 ensure!(
                     st.links.contains_key(&c.stable_id())
                         && st.shelf.epoch == policy
-                        && q.expires_at > now(),
+                        && until > now(),
                     "request expired"
                 );
                 match &answer.message.body {
-                    _ if matches!(q.message.body, Body::Project {..} | Body::Majlis { .. }) => {}
+                    _ if matches!(q.message.body, Body::Project {..} | Body::Majlis { .. } | Body::Standing { .. }) => {}
                     Body::Chunk { index, data, .. } => st.store.traffic(&q.from, "out reply", json!({"kind":"chunk","index":index,"bytes":data.len()}))?,
                     _ => st.store.traffic(&q.from, "out reply", &answer)?,
                 }
@@ -526,15 +560,96 @@ pub async fn serve(c: Connection, s: Shared, from: Option<SocketAddr>) -> Result
     if st.store.paused(&c.remote_id().to_string()).unwrap_or(false) {
         c.close(0u32.into(), b"unusual volume; paused");
     } else {
-        c.close(0u32.into(), b"");
+        let paired = st.peers.get(&c.remote_id().to_string()).is_some_and(|p| !p.revoked);
+        c.close(if paired && newer(&c) { bye } else { 0 }.into(), b"");
     }
     st.links.remove(&c.stable_id());
     result
 }
-struct CloseOnDrop(Option<Connection>);
-impl Drop for CloseOnDrop {
+fn newer(c: &Connection) -> bool {
+    c.alpn() == NEWER
+}
+async fn connect(ep: &Endpoint, addr: EndpointAddr) -> Result<Connection> {
+    let both = ConnectOptions::new().with_additional_alpns(vec![ALPN.to_vec()]);
+    Ok(ep.connect_with_opts(addr, NEWER, both).await?.await?)
+}
+/// Whether this PC is connected to its relay right now. iroh connects again by itself, at the latest every 16 seconds.
+pub(crate) fn relay_up(ep: &Endpoint) -> bool {
+    ep.home_relay_status().get().iter().any(|r| r.is_connected())
+}
+/// Ends once this PC has had no relay for 8 seconds in a row. Another of the public relays may take over before that.
+async fn relay_missing(ep: &Endpoint) {
+    let mut since = std::time::Instant::now();
+    while since.elapsed() < Duration::from_secs(8) {
+        if relay_up(ep) {
+            since = std::time::Instant::now();
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+/// A friend who doesn't know this PC closes a connection at once. One who does leaves it open for a request.
+const AT_ONCE: Duration = Duration::from_millis(1500);
+/// Why nothing came of a request, in the words of `reason.rs`.
+async fn why(ep: &Endpoint, s: &Shared, id: &str, t: Try, e: Option<anyhow::Error>) -> anyhow::Error {
+    // "No answer" may still mean that the two of them connect in different ways.
+    let e = match e {
+        Some(e) if e.downcast_ref::<Reason>().is_some_and(|r| *r != Reason::Offline) => return e,
+        e => e,
+    };
+    let (meets, addr, relay) = {
+        let st = s.lock().unwrap();
+        let chosen = st.config.relay != "disabled" || st.peers.get(id).is_none_or(|p| p.via.is_none());
+        (st.may_reach(id) && chosen, st.addr_of(id), !matches!(st.config.relay.as_str(), "disabled" | "lan"))
+    };
+    let unheard = if relay && !relay_up(ep) { Reason::RelayUnreachable } else { Reason::Offline };
+    if t.old.is_none() {
+        return if meets { unheard } else { Reason::DifferentConnection }.into();
+    }
+    let reason = match t.goodbye {
+        Some(Goodbye::Said(r)) => r,
+        // Someone who unpaired this PC says nothing, and neither does a friend whose program was just closed or is
+        // too old. A bare connection tells them apart.
+        Some(Goodbye::Silent) => match addr {
+            Ok(addr) => match timeout(Duration::from_secs(8), connect(ep, addr)).await {
+                Ok(Ok(again)) => {
+                    let _ = timeout(AT_ONCE, again.closed()).await;
+                    let end = reason::goodbye(&again);
+                    again.close(0u32.into(), b"");
+                    match end {
+                        Some(Goodbye::Silent) => Reason::Unpaired,
+                        Some(Goodbye::Said(r)) => r,
+                        _ if newer(&again) => Reason::Unknown,
+                        _ => Reason::FriendOutdated,
+                    }
+                }
+                _ => unheard,
+            },
+            Err(_) => Reason::Unknown,
+        },
+        Some(Goodbye::Lost) => Reason::Timeout,
+        // This end gave up: nothing came in time, or what came made no sense.
+        None if e.is_none() => Reason::Timeout,
+        None => Reason::Unknown,
+    };
+    match e {
+        // The page says "unknown" either way. Logs and tests keep the words.
+        Some(e) if reason == Reason::Unknown => e,
+        _ => reason.into(),
+    }
+}
+/// How one try to reach a friend ended.
+#[derive(Default)]
+struct Try {
+    /// Set once there is a connection: whether the friend's program is from before 0.7.1.
+    old: Option<bool>,
+    goodbye: Option<Goodbye>,
+}
+struct CloseOnDrop<'a>(Option<Connection>, &'a Mutex<Try>);
+impl Drop for CloseOnDrop<'_> {
     fn drop(&mut self) {
         if let Some(c) = self.0.take() {
+            // Closing from this end would hide what the friend said.
+            self.1.lock().unwrap().goodbye = reason::goodbye(&c);
             c.close(0u32.into(), b"");
         }
     }
@@ -556,6 +671,8 @@ pub(crate) async fn dial_epoch(
         "notice" if epoch.is_some() && args.len() == 3 => Body::Notice {
             reply: outside::text(&args[2])?,
         },
+        "standing" if args.len() == 2 => Body::Standing { trusted: None },
+        "ask-trust" if args.len() == 2 => Body::AskTrust {},
         "hop" if args.len() == 2 => Body::Hop {},
         "ping" if args.len() == 2 => Body::Ping {},
         "capabilities" if args.len() == 2 => Body::Capabilities {
@@ -597,7 +714,7 @@ pub(crate) async fn dial_epoch(
         _ => bail!("invalid command"),
     };
     let name = &args[1];
-    let (id, addr, practice, limit) = {
+    let (id, addr, practice, limit, relay) = {
         let st = s.lock().unwrap();
         let id = if let Some(epoch) = epoch {
             ensure!(
@@ -614,9 +731,11 @@ pub(crate) async fn dial_epoch(
         let practice = st.peers[&id].practice.then(|| st.practice.as_ref().map(|(_, ep)| ep.clone())).flatten();
         ensure!(practice.is_some() || !st.peers[&id].practice, "the practice friend has gone");
         // The friend may have changed their choice since we last heard, so still knock, but briefly.
-        (id.clone(), addr, practice, if st.may_reach(&id) { 22 } else { 6 })
+        (id.clone(), addr, practice, if st.may_reach(&id) { 22 } else { 6 }, !st.peers[&id].practice && !matches!(st.config.relay.as_str(), "disabled" | "lan"))
     };
     let ep = practice.as_ref().unwrap_or(ep);
+    let met: Mutex<Try> = Default::default();
+    let mut waited = Duration::ZERO;
     let sent = timeout(Duration::from_secs(limit), async {
         // One stream per chunk on the completed outbound connection. Opening a new
         // connection for every chunk can fill the peer's four slots before close
@@ -632,10 +751,21 @@ pub(crate) async fn dial_epoch(
         } else { None };
         let c = match reusable {
             Some(c) => c,
-            None => ep.connect(addr, ALPN).await?,
+            None => tokio::select! {
+                c = timeout(Duration::from_secs(16), connect(ep, addr)) => c.map_err(|_| Reason::Offline)??,
+                _ = relay_missing(ep), if relay => bail!(Reason::RelayUnreachable),
+            },
         };
+        met.lock().unwrap().old = Some(!newer(&c));
         // Close on every failure, timeout or cancellation; only a successful probe stays linked.
-        let mut guard = CloseOnDrop(Some(c.clone()));
+        let mut guard = CloseOnDrop(Some(c.clone()), &met);
+        if matches!(request, Body::Standing { .. } | Body::AskTrust {}) && !newer(&c) {
+            // Too old for the question, but there. Unless they unpaired this PC, and then they hang up now.
+            let _ = timeout(AT_ONCE, c.closed()).await;
+            ensure!(reason::goodbye(&c).is_none(), "closed");
+            c.close(0u32.into(), b"");
+            bail!(Reason::FriendOutdated);
+        }
         let q = Envelope::new(&ep.id().to_string(), &id, hex::encode(random()), request);
         {
             let mut st = s.lock().unwrap();
@@ -654,6 +784,7 @@ pub(crate) async fn dial_epoch(
                     json!({"kind":"feedback","bytes":text.len()+shot.as_ref().map_or(0,String::len)}),
                 )?,
                 Body::Say { text } => st.store.traffic(&id, "out request", json!({"kind":"say","bytes":text.len()}))?,
+                Body::Standing { .. } => {}
                 _ => st.store.traffic(&id, "out request", &q)?,
             }
         }
@@ -661,10 +792,15 @@ pub(crate) async fn dial_epoch(
         tx.write_all(&q.frame()?).await?;
         tx.finish()?;
         ensure!(!rx.is_0rtt());
+        let asked = std::time::Instant::now();
         let mut a = Envelope::parse(&rx.read_to_end(MAX + 4).await?)?;
+        waited = asked.elapsed();
         let mut st = s.lock().unwrap();
+        st.compare_clock(&id, a.issued_at);
+        let fresh = a.validate(&id, &st.id);
+        let late = fresh.as_ref().is_err_and(|e| reason::of(e) == Reason::ClockOff);
         let ok = st.links.contains_key(&c.stable_id())
-            && a.validate(&id, &st.id).is_ok()
+            && fresh.is_ok()
             && a.task_id == q.task_id
             && matches!(
                 (&q.message.body, &a.message.body),
@@ -682,6 +818,8 @@ pub(crate) async fn dial_epoch(
                     | (Body::ShelfQuery { .. }, Body::ShelfResults { .. })
                     | (Body::Fetch { .. }, Body::Artifact { .. })
                     | (Body::Hop {}, Body::HopAccepted {})
+                    | (Body::Standing { .. }, Body::Standing { trusted: Some(_) })
+                    | (Body::AskTrust {}, Body::Received {})
                     | (Body::Ping {}, Body::Pong { .. })
                     | (
                         Body::Capabilities { .. },
@@ -694,6 +832,7 @@ pub(crate) async fn dial_epoch(
             );
         if !ok {
             st.denial(&id, "reply", &a.frame()?, "invalid response")?;
+            ensure!(!late, Reason::ClockOff);
             bail!("invalid response")
         }
         a.limit_results(&st.store, &id, args.get(2).map_or("", String::as_str))?;
@@ -702,7 +841,7 @@ pub(crate) async fn dial_epoch(
             ensure!(item.id == args[2]);
         }
         match &a.message.body {
-            _ if matches!(q.message.body, Body::Project {..} | Body::Majlis { .. }) => {}
+            _ if matches!(q.message.body, Body::Project {..} | Body::Majlis { .. } | Body::Standing { .. }) => {}
             Body::Chunk { index, data, .. } => st.store.traffic(&id, "in reply", json!({"kind":"chunk","index":index,"bytes":data.len()}))?,
             _ => st.store.traffic(&id, "in reply", &a)?,
         }
@@ -761,11 +900,17 @@ pub(crate) async fn dial_epoch(
         Ok(result)
     })
     .await;
+    let t = met.into_inner().unwrap();
     match sent {
-        Ok(Ok(v)) => Ok(v),
+        Ok(Ok(v)) => {
+            let trusts = v["kind"].as_str().filter(|k| *k == "standing").and_then(|_| v["trusted"].as_bool());
+            s.lock().unwrap().reached(&id, t.old == Some(true), Some(waited), trusts);
+            Ok(v)
+        }
         failed => {
-            ensure!(s.lock().unwrap().may_reach(&id), "{UNREACHABLE}");
-            failed?
+            let e = why(ep, s, &id, t, failed.ok().and_then(Result::err)).await;
+            s.lock().unwrap().missed(&id, reason::of(&e));
+            Err(e)
         }
     }
 }

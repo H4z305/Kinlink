@@ -33,11 +33,11 @@ It is not a chat app, a remote desktop, or a way to use someone else's AI subscr
 
 You need Windows 10 or 11 (64-bit). The installer needs no administrator rights.
 
-1. Download `Kinlink-0.7.0-setup.exe` and `SHA256SUMS.txt` from the [latest release](https://github.com/H4z305/Kinlink/releases/latest).
+1. Download `Kinlink-0.7.1-setup.exe` and `SHA256SUMS.txt` from the [latest release](https://github.com/H4z305/Kinlink/releases/latest).
 2. Check the download. In PowerShell:
 
    ```powershell
-   (Get-FileHash "$HOME\Downloads\Kinlink-0.7.0-setup.exe" -Algorithm SHA256).Hash
+   (Get-FileHash "$HOME\Downloads\Kinlink-0.7.1-setup.exe" -Algorithm SHA256).Hash
    ```
 
    The result must equal the line in `SHA256SUMS.txt`. Capital and small letters don't matter.
@@ -89,11 +89,13 @@ Kinlink keeps an encrypted history on your PC. You choose for how long.
 | The relay you chose, or your friend's PC on the same network | While Kinlink runs, after you made that choice |
 | Your own relay's admin address | When you save its secret, or press Allow or Take them off |
 | Cloudflare (`api.cloudflare.com`) | Only while it makes, updates or removes your relay, after you pasted a token for it |
-| GitHub, for one small file | Once a day, after you chose how friends reach you. **This is the only thing it does by itself.** Turn it off in **Settings > Updates**. |
+| GitHub, for one small file | Once a day, after you chose how friends reach you. Turn it off in **Settings > Updates**. |
+| Your friends | While you look at Friends, at signing a majlis, or at Doctor & quota, to see who is there. Also to deliver an invitation or a cancellation that is still waiting. |
+| Codex, if it is installed | When you open Doctor & quota. Kinlink starts your own Codex for a few seconds to read your limits. Codex contacts OpenAI with its own sign-in. |
 | GitHub, for the installer | When you press Install update |
 | GitHub, in your browser | When you press Star or Continue on GitHub. You post it yourself, or not. |
 | Telegram | Only if you connect your own bot |
-| Your AI tools, `gh` and whisper.cpp | When you use the features that need them. They make their own connections under their own terms. |
+| Other AI tools, `gh` and whisper.cpp | When you use the features that need them. They make their own connections under their own terms. |
 
 Windows' own web view, which draws the window, may contact Microsoft as part of Windows. Kinlink gives it no web access.
 
@@ -152,13 +154,13 @@ Licence: [Apache License 2.0](LICENSE), with [NOTICE](NOTICE). It does not cover
 
 تحتاج إلى Windows 10 أو 11 بمعمارية 64 بت. لا يحتاج المثبّت إلى صلاحيات المسؤول.
 
-1. نزّل `Kinlink-0.7.0-setup.exe` و`SHA256SUMS.txt` من [أحدث إصدار](https://github.com/H4z305/Kinlink/releases/latest).
+1. نزّل `Kinlink-0.7.1-setup.exe` و`SHA256SUMS.txt` من [أحدث إصدار](https://github.com/H4z305/Kinlink/releases/latest).
 2. تحقّق من الملف في PowerShell، ويجب أن تطابق النتيجة السطر الموجود في `SHA256SUMS.txt`:
 
 <div dir="ltr">
 
 ```powershell
-(Get-FileHash "$HOME\Downloads\Kinlink-0.7.0-setup.exe" -Algorithm SHA256).Hash
+(Get-FileHash "$HOME\Downloads\Kinlink-0.7.1-setup.exe" -Algorithm SHA256).Hash
 ```
 
 </div>
@@ -192,7 +194,9 @@ Licence: [Apache License 2.0](LICENSE), with [NOTICE](NOTICE). It does not cover
 - **صديقك دون نقرة منك** يعرف هل أنت متاح أو مشغول أو غائب، مع وقت عودة مقرّب إلى ربع ساعة ودون ذكر السبب. ويرى ما نشرته لمستواه عندما يبحث، ولوحة المشروع ورسائله إن انضممتما إليه كلاكما. أما ساعات عملك ومنطقتك الزمنية وهل تعمل الآن فلا يراها إلا إن فعّلت ذلك للمشروع.
 - **صديقك بعد موافقتك** تصله أسئلتك ورسائلك وكل ما ترسله. ولا يرى عنوان IP عند استخدام خادم وسيط، ويرى عنوانك المحلي على الشبكة نفسها.
 - **تيليجرام**، إن ربطت بوتًا، يرى إشعاراته والأزرار التي تضغطها وكل ما ترسله إلى البوت، ومنه الملاحظات الصوتية.
-- **GitHub** يرى عنوان IP. يقرأ Kinlink منه ملفًا صغيرًا مرة كل يوم لمعرفة أحدث إصدار، و**هذا هو الشيء الوحيد الذي يتصل به من تلقاء نفسه**، ويمكنك إيقافه من **الإعدادات > التحديثات**.
+- **GitHub** يرى عنوان IP. يقرأ Kinlink منه ملفًا صغيرًا مرة كل يوم لمعرفة أحدث إصدار، ويمكنك إيقاف ذلك من **الإعدادات > التحديثات**.
+- **أصدقاؤك** يتصل بهم Kinlink أثناء فتحك صفحة الأصدقاء أو توقيع مجلس أو صفحة الفحص، ليعرف من هو متصل، وكذلك لإيصال دعوة أو إلغاء ما زال بالانتظار.
+- **Codex** إن كان مثبتًا: عند فتح صفحة الفحص والاستهلاك يشغّل Kinlink نسختك لثوانٍ ليقرأ حدودك، ويتصل Codex بشركة OpenAI بتسجيل دخوله الخاص. لا يقرأ Kinlink رمز الدخول ولا ينسخه.
 - **Cloudflare** يتصل بها Kinlink فقط أثناء إنشاء خادمك أو تحديثه أو إزالته، بعد أن تلصق رمزًا لذلك.
 - **مطوّر Kinlink** لا يصله إلا ما تنشره بنفسك على GitHub. لا تتبّع ولا تقارير أعطال ولا إحصاءات.
 

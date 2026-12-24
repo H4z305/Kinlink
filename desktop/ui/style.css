@@ -4067,3 +4067,48 @@ textarea::placeholder { color: var(--muted); opacity: .75; }
     color: #4b5f59 !important;
   }
 }
+
+/* A friend's place on the page: what stands between you two, their question, and the connection test. */
+.friend-status:empty { display: none; }
+.friend-status .row { flex-wrap: nowrap; align-items: flex-start; font-size: 14px; }
+.friend-status svg { flex: none; margin-block-start: 3px; color: var(--warn); }
+.friend-status .btn { flex: none; margin-block-start: -6px; }
+.ask-banner { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 12px; background: var(--accent-soft); }
+.ask-banner > svg { flex: none; margin-block-start: 2px; color: var(--accent-text); }
+.ask-banner > div { display: grid; gap: 8px; }
+.conn-test, .conn-test > div, .mj-ready { display: grid; gap: 10px; }
+.conn-test ul, ul.conn-test { display: grid; gap: 0; max-inline-size: 560px; padding: 0; list-style: none; }
+.conn-test li { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; padding-block: 8px; border-block-end: 1px solid var(--line); }
+.conn-test li:last-child { border: 0; }
+.conn-test li > span { flex: 1 1 220px; min-inline-size: 0; }
+.conn-test li > .num { flex: none; color: var(--muted); }
+.conn-test li svg { flex: none; color: var(--muted); }
+.conn-test li.ok svg { color: var(--accent); }
+.conn-test li.bad svg { color: var(--bad); }
+.note .actions { margin-block-start: 8px; }
+.note .btn { color: inherit; background: transparent; border-color: currentColor; }
+
+/* Doctor & quota */
+.usage { display: grid; gap: 4px; }
+.usage-account { display: grid; gap: 10px; padding-block: 14px; border-block-end: 1px solid var(--line); }
+.usage-account:first-child { padding-block-start: 0; }
+.usage-meter { display: grid; grid-template-columns: 76px minmax(80px, 280px) 44px minmax(0, 1fr); align-items: center; gap: 12px; font-size: 14px; }
+.usage-meter .num { text-align: end; }
+.usage > details { padding-block-start: 12px; }
+.by-hand { display: grid; gap: 8px; padding-block-start: 12px; }
+.by-hand .field.short { inline-size: 170px; }
+.check-groups { display: grid; gap: 22px; }
+.check-groups > div:empty { display: none; }
+.check-groups section { display: grid; gap: 2px; }
+.check-groups li > .spinner { justify-self: end; }
+.check-groups li > .pill { grid-area: 1 / 2; }
+.check-groups li > .help { grid-column: 1 / -1; max-inline-size: 66ch; }
+.check-groups li > .actions { grid-column: 1 / -1; margin-block-start: 6px; }
+dialog.wide { inline-size: min(680px, 92vw); }
+dialog.wide > div { display: grid; gap: 10px; }
+dialog.wide pre { max-block-size: none; }
+@media (max-width: 720px) {
+  .usage-meter { grid-template-columns: 70px minmax(60px, 1fr) 44px; }
+  .usage-meter .help { grid-column: 2 / -1; }
+  .usage-meter .help:empty { display: none; }
+}

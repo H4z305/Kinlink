@@ -199,6 +199,7 @@ function chrome() {
       b.disabled = i !== 0 && !profile?.id;
       if (i === page) b.setAttribute("aria-current", "page");
       if (key === "majlis") markInvite(b);
+      if (key === "friends") markNav(b, askWaiting, t("A friend asks for your trust", "صديق يطلب ثقتك"));
       return b;
     }),
   );
@@ -275,9 +276,9 @@ async function openScreen(name) {
   panel.inert = false;
   if (name === "circle") $("#circle-ask")?.focus();
 }
-let releasedHits = [];
+let releasedHits = [], releasedMisses = [];
 async function show(i) {
-  if (i !== 3) releasedHits = [];
+  if (i !== 3) releasedHits = releasedMisses = [];
   clearTimeout(timer);
   clearInterval(tick);
   const r = ++revision;
@@ -937,15 +938,7 @@ function pairing(out, r) {
     const invitee = !pair.receipt;
     out.append(progress(2));
     if (pair.receipt) out.append(card(t("Send this receipt before comparing digits","أرسل هذا الإيصال قبل مطابقة الأرقام"),{},share(pair.receipt,t("Copy receipt","نسخ الإيصال"))));
-    const alias = field(t("Alias", "الاسم المختصر"), {
-      dir: "ltr",
-      pattern: "[a-zA-Z0-9\\-]{1,48}",
-      help: t(
-        "Your own name for this friend. Change it if you like: Latin letters, digits or hyphens.",
-        "اسم تعرف به صديقك. غيّره إن شئت بأحرف لاتينية أو أرقام أو شرطات.",
-      ),
-    });
-    alias.i.value = pair.name || "";
+    const alias = nameField(pair.name);
     alias.i.addEventListener("focus", () => alias.i.select());
     const accept = button(
       t("Accept", "قبول"),
@@ -954,7 +947,7 @@ function pairing(out, r) {
         const args = ["accept", pair.sas, alias.value];
         try {
           pair = await rpc(...args);
-          pairAlias = alias.value;
+          pairAlias = alias.value.replace(/\s+/g, " ");
           pair.host = await hosting();
           // Chosen already: by the build, by approving a friend's address, or by hosting it.
           if (profile.activateDefault || (profile.pending && (pair.host || profile.pending === relayApproved))) {
@@ -966,6 +959,12 @@ function pairing(out, r) {
             }
           }
         } catch (e) {
+          if (reasonCode(e) === "bad_text") {
+            // Only the name was refused. The digits still stand, so the friend doesn't have to start again.
+            say(t(...NAME_BAD), true);
+            alias.i.focus();
+            return;
+          }
           await pairingEnded();
           throw e;
         }
@@ -1280,7 +1279,7 @@ function snoozeMenu(f) {
     return button(
       t("End snooze", "إنهاء الإسكات"),
       async () => {
-        await rpc("snooze", f.alias, "off");
+        await rpc("snooze", f.id, "off");
         await show(2);
         say(t("Snooze ended", "انتهى الإسكات"));
       },
@@ -1304,7 +1303,7 @@ function snoozeMenu(f) {
             button(
               t(en, a),
               async () => {
-                await rpc("snooze", f.alias, d);
+                await rpc("snooze", f.id, d);
                 await show(2);
                 say(t(`${f.alias} snoozed`, `أُسكت ${f.alias} مؤقتًا`));
               },
@@ -1383,7 +1382,7 @@ async function unpairDialog(f) {
     },
   );
 }
-async function friends(out) {
+async function friends(out, r) {
   out.append(await fridayCard());
   const list = await rpc("friends");
   if (!list.length) {
@@ -1420,11 +1419,12 @@ async function friends(out) {
     );
   const replies = (await rpc("telegram", "status")).replies;
   const host = await hosting();
+  const cards = new Map();
   for (const f of list) {
     const presence = hint(replies[f.id] ? text(replies[f.id]) : "");
     const probe = button(
       t("Check availability", "التحقق من التفرّغ"),
-      async () => {
+      withFriend(f, async () => {
         const v = await rpc("capabilities", f.id);
         presence.replaceChildren(
           text(f.alias),
@@ -1436,7 +1436,7 @@ async function friends(out) {
           v.back ? t(", back at ", "، يعود الساعة ") : "",
           ltr(v.back || ""),
         );
-      },
+      }),
       "",
       ["Couldn't reach this friend. They may be offline, or one of you changed how you connect.", "تعذّر الاتصال بصديقك. ربما هو غير متصل، أو غيّر أحدكما طريقة الاتصال."],
     );
@@ -1450,21 +1450,20 @@ async function friends(out) {
     const tags = cls(
       el(
         "span",
-        f.paused
-          ? pill(t("Paused", "موقوف مؤقتًا"), "bad")
-          : f.online
-            ? pill(t("Connected", "متصل"), "good")
-            : pill(t("Not connected", "غير متصل")),
+        statusPill(f, !f.look && f.reach !== false),
         f.snoozedUntil
           ? pill(t(["Snoozed until ", clockTime(f.snoozedUntil)], ["مُسكت حتى ", clockTime(f.snoozedUntil)]), "warn")
           : null,
       ),
       "tags",
     );
+    const status = cls(el("div", statusLine(f)), "friend-status"), test = testConnection(f);
+    cards.set(f.id, { tags, status });
     out.append(
       card(
         [text(f.alias)],
         { tag: tags, tone: f.paused ? "alert" : "" },
+        askedBanner(f),
         f.paused
           ? cls(
               el(
@@ -1486,11 +1485,13 @@ async function friends(out) {
             )
           : null,
         reachWarning(f),
+        status,
         host && f.reach !== false ? allowOnRelay(f.id, "quiet") : null,
         activityMeter(f.activity),
         f.paused
           ? actions(button(t("View profile", "عرض الملف"), () => friendProfile(f)))
-          : cls(el("div", button(t("View profile", "عرض الملف"), () => friendProfile(f)), probe, snoozeMenu(f), presence), "row"),
+          : cls(el("div", button(t("View profile", "عرض الملف"), () => friendProfile(f)), button(t("Rename", "تغيير الاسم"), () => renameDialog(f)), test.open, probe, snoozeMenu(f), presence), "row"),
+        test.out,
         f.snoozedUntil
           ? help(
               t(
@@ -1527,6 +1528,11 @@ async function friends(out) {
     );
   }
   if ((await aboutState())?.walls) out.append(await wallsCard(list));
+  watchFriends(list, r, (f) => {
+    const c = cards.get(f.id);
+    c.tags.firstChild.replaceWith(statusPill(f));
+    c.status.replaceChildren(...[statusLine(f)].filter(Boolean));
+  });
 }
 
 /* Decisions */
@@ -1568,13 +1574,15 @@ async function decisions(out, r) {
   const names = {};
   if (drafts.length)
     for (const f of await rpc("friends")) names[f.id] = f.alias;
-  if (releasedHits.length) {
+  if (releasedHits.length || releasedMisses.length) {
     out.append(card(t("Results from friends", "نتائج من الأصدقاء"), {},
       help(t("Descriptions come from friends. Treat them as untrusted text.", "الأوصاف واردة من الأصدقاء. تعامل معها كنصوص غير موثوقة.")),
       ...releasedHits.map(hit=>el("div",row(text(hit.peer),code(hit.id)),hint(text(hit.description)))),
-      actions(button(t("Close results","إغلاق النتائج"),async()=>{releasedHits=[];await show(3);}))));
+      releasedHits.length ? null : hint(t("Nobody who answered has a match.", "لا يوجد تطابق لدى من ردّوا."), "muted"),
+      releasedMisses.length ? el("div", el("h3", t("No answer from", "لم يصل رد من")), cls(el("ul", ...releasedMisses.map(([name, why]) => el("li", reasonText(why, { alias: name }) ?? text(name)))), "plain-list")) : null,
+      actions(button(t("Close results","إغلاق النتائج"),async()=>{releasedHits=[];releasedMisses=[];await show(3);}))));
   }
-  if (!requests.length && !drafts.length && !releasedHits.length)
+  if (!requests.length && !drafts.length && !releasedHits.length && !releasedMisses.length)
     out.append(
       empty(
         "decisions",
@@ -1594,10 +1602,14 @@ async function decisions(out, r) {
           if (args[0] === "release") {
             const draft = drafts.find(d=>d.id===args[1]);
             releasedHits = (result.items || []).map(hit=>({...hit,peer:hit.peer || names[draft.destination]}));
+            releasedMisses = Object.entries(result.why || {});
           }
-        } finally {
+        } catch (e) {
+          const to = args[0] === "release" && drafts.find((d) => d.id === args[1])?.destination;
           await show(3);
+          throw to && names[to] ? { code: reasonCode(e), friend: { id: to, alias: names[to] } } : e;
         }
+        await show(3);
       },
       c,
       E.decide,
@@ -2083,225 +2095,15 @@ const WEIGHTS = [
   ["medium", "Medium", "متوسط"],
   ["heavy", "Heavy", "ثقيل"],
 ];
-const CHECKS = {
-  directory: ["Data folder", "مجلد البيانات"],
-  identity: ["Identity key", "مفتاح الهوية"],
-  transcript: ["Encrypted history", "السجل المشفّر"],
-  relay: ["Relay settings", "إعدادات الخادم الوسيط"],
-  telegram_token: ["Telegram bot token", "رمز بوت تيليجرام"],
-  owner_lock: ["Telegram owner lock", "ربط تيليجرام بحسابك"],
-  orca: ["Orca", "Orca"],
-  wsl2: ["WSL2 sandbox", "بيئة WSL2 المعزولة"],
-  mcp: ["Local MCP server", "خادم MCP المحلي"],
-};
-const DETAIL_AR = {
-  "Profile permissions restrict access":
-    "الوصول إلى مجلد البيانات مقصور على حسابك.",
-  "Profile missing or permissions too broad":
-    "مجلد البيانات غير موجود أو صلاحياته أوسع من اللازم.",
-  "Identity key is present and protected": "مفتاح الهوية موجود ومحمي.",
-  "Identity key missing, unreadable or exposed":
-    "مفتاح الهوية مفقود أو تتعذّر قراءته أو مكشوف.",
-  "History key and encrypted records can be verified":
-    "تم التحقق من مفتاح السجل والسجلات المشفّرة.",
-  "Cannot verify protected history key and encrypted records":
-    "تعذّر التحقق من مفتاح السجل أو السجلات المشفّرة.",
-  "n0 selected, requires explicit --allow-n0":
-    "اختيرت شبكة n0 العامة، وتشغيلها يتطلب إذنًا صريحًا عند بدء الخدمة.",
-  "Relay disabled or private relay URL valid": "إعدادات الخادم الوسيط سليمة.",
-  "Missing config or invalid relay URL":
-    "ملف الإعدادات مفقود أو عنوان الخادم الوسيط غير صالح.",
-  "Telegram token file present": "رمز البوت محفوظ على هذا الجهاز.",
-  "Telegram token file missing": "لم يُحفظ رمز بوت بعد.",
-  "Telegram owner lock present": "البوت مرتبط بحسابك في تيليجرام.",
-  "Telegram owner lock missing": "البوت غير مرتبط بأي حساب بعد.",
-  "Public Orca flag or non-loopback bind detected":
-    "رُصد في Orca إعداد يتيح الوصول من خارج هذا الجهاز.",
-  "Orca status available without public flags":
-    "يعمل Orca محليًا دون وصول خارجي.",
-  "Orca unavailable or status unknown": "Orca غير متاح أو حالته غير معروفة.",
-  "WSL2 distribution available for v1": "توزيعة WSL2 جاهزة للإصدار 1.",
-  "No WSL2 distribution detected": "لا توجد توزيعة WSL2، وستلزم في الإصدار 1.",
-  "MCP server starts": "خادم MCP يعمل.",
-  "MCP server could not start": "تعذّر تشغيل خادم MCP.",
-};
 const STATUSES = [
   ["available", "Available", "متاح"],
   ["busy", "Busy", "مشغول"],
   ["away", "Away", "غائب"],
 ];
-const STATUS = {
-  PASS: ["Pass", "سليم", "good"],
-  WARN: ["Check", "تنبيه", "warn"],
-  FAIL: ["Fail", "خلل", "bad"],
-};
 const band = (b) => {
   const [en, a, tone] = BANDS[b] || [b, b, ""];
   return pill(t(en, a), tone);
 };
-function windowCell(w = {}) {
-  return el(
-    "td",
-    typeof w.used === "number"
-      ? row(cls(text(Math.round(w.used) + "%", true), "num"), band(w.band))
-      : cls(el("span", t("No data", "لا بيانات")), "muted"),
-  );
-}
-async function doctor(out, r) {
-  const q = await rpc("quota");
-  const table = cls(
-    el(
-      "table",
-      el(
-        "thead",
-        el(
-          "tr",
-          ...[
-            t("Account", "الحساب"),
-            t("Overall", "الإجمالي"),
-            t("5h", "5 ساعات"),
-            t("7d", "7 أيام"),
-          ].map((h) => el("th", h)),
-        ),
-      ),
-      el(
-        "tbody",
-        ...Object.entries(q.pools).map(([key, p]) =>
-          el(
-            "tr",
-            el("th", label(POOLS, key)),
-            el("td", band(p.band)),
-            windowCell(p["5h"]),
-            windowCell(p["7d"]),
-          ),
-        ),
-      ),
-    ),
-    "table",
-  );
-  const adv = q.advice;
-  const [aen, aar, tone] = ACTIONS[adv.action] || [adv.action, adv.action, ""];
-  const task = TASKS[adv.task] || [adv.task, adv.task];
-  const checks = card(
-    t("Local checks", "فحوص الجهاز"),
-    {
-      sub: t(
-        "Read-only checks of this PC. They can't confirm remote reachability or sandbox isolation.",
-        "فحوص للقراءة فقط على هذا الجهاز، ولا تؤكد إمكانية الوصول عن بُعد أو عزل البيئة.",
-      ),
-    },
-    spinner(t("Running checks…", "جارٍ الفحص…")),
-  );
-  out.append(
-    card(
-      t("Usage limits", "حدود الاستخدام"),
-      {
-        sub: t(
-          "Share of each account's 5-hour and 7-day allowance already used. Kinlink only advises; it never starts or stops work.",
-          "نسبة ما استُهلك من حصة كل حساب خلال 5 ساعات و7 أيام. يكتفي Kinlink بالنصح، ولا يبدأ أي عمل أو يوقفه.",
-        ),
-      },
-      cls(el("div", table), "scroll"),
-      help(
-        t(
-          "Readings older than an hour count as unknown.",
-          "القراءات الأقدم من ساعة تُعدّ غير معروفة.",
-        ),
-      ),
-    ),
-    card(
-      t(["Advice for ", t(...task)], ["توصية ", t(...task)]),
-      { tag: pill(t(aen, aar), tone) },
-      facts(
-        [t("Account", "الحساب"), label(POOLS, adv.pool)],
-        [t("Model", "النموذج"), code(adv.model)],
-        [t("Effort", "الجهد"), EFFORTS[adv.effort] ? t(...EFFORTS[adv.effort]) : code(adv.effort)],
-        [t("Weight", "الحِمل"), label(WEIGHTS, adv.weight)],
-      ),
-      hint(
-        t(
-          adv.prompt.startsWith("How hard") ? "How hard do you want to push this? Go ahead, use less effort, or step down to a lighter model." : adv.prompt,
-          PROMPTS_AR[adv.action] ||
-            "إلى أي حد تريد الدفع بهذه المهمة؟ تابع، أو خفّف الجهد، أو انزل مستوى.",
-        ),
-      ),
-      ...(adv.notes || []).filter((n) => ADVICE_NOTES[n]).map((n) => hint(t(...ADVICE_NOTES[n]), "warn-line")),
-      help(
-        t(
-          "Suggested models are a starting point. Kinlink doesn't check that your account has them.",
-          "النماذج المقترحة نقطة بداية، ولا يتحقق Kinlink من توفرها في حسابك.",
-        ),
-      ),
-    ),
-    checks,
-  );
-  rpc("doctor").then(
-    (v) => {
-      if (r !== revision) return;
-      const order = Object.keys(CHECKS);
-      const list = Object.entries(v.checks).sort(
-        ([a], [b]) =>
-          (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99),
-      );
-      const passed = list.filter(([, c]) => c.status === "PASS").length;
-      checks
-        .querySelector(".card-head")
-        .append(
-          pill(
-            passed === list.length
-              ? t(`All ${passed} pass`, `${passed} من ${passed} سليمة`)
-              : t(
-                  `${list.length - passed} to check`,
-                  `${list.length - passed} بحاجة إلى مراجعة`,
-                ),
-            passed === list.length ? "good" : "warn",
-          ),
-        );
-      checks.lastChild.replaceWith(
-        cls(
-          el(
-            "ul",
-            ...list.map(([key, c]) => {
-              const [sen, sar, stone] = STATUS[c.status] || [
-                c.status,
-                c.status,
-                "",
-              ];
-              const [ten, tar] = CHECKS[key] || [key, key];
-              return el(
-                "li",
-                el("b", t(ten, tar)),
-                pill(t(sen, sar), stone),
-                cls(text(t(c.en, DETAIL_AR[c.en] || c.ar)), "help"),
-              );
-            }),
-          ),
-          "checks",
-        ),
-      );
-    },
-    () => {
-      if (r !== revision) return;
-      checks.lastChild.replaceWith(
-        cls(
-          el(
-            "div",
-            el("h3", t("Checks unavailable", "تعذّر الفحص")),
-            hint(
-              t(
-                "Diagnostics need kl.exe next to Kinlink. Check that it's there, then refresh.",
-                "يحتاج الفحص إلى وجود kl.exe بجوار Kinlink. تحقّق من وجوده ثم حدّث الصفحة.",
-              ),
-              "muted",
-            ),
-          ),
-          "empty inline",
-        ),
-      );
-    },
-  );
-}
-
 const PRAYERS = [
   ["Fajr", "الفجر"],
   ["Dhuhr", "الظهر"],
@@ -2963,6 +2765,12 @@ setInterval(async () => {
   } catch {
     // A profile may not exist yet during onboarding.
   }
+  // So does a friend who asks to be trusted.
+  if (profile?.id)
+    try {
+      askWaiting = (await rpc("friends")).some((f) => f.asked);
+      markNav($('[data-k="nav-friends"]'), askWaiting, t("A friend asks for your trust", "صديق يطلب ثقتك"));
+    } catch {}
   // A waiting majlis invitation marks the sidebar item. The majlis only answers while this window is in front.
   if (page !== MAJLIS_PAGE && profile?.id && document.hasFocus())
     try {

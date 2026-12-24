@@ -82,6 +82,7 @@ async function friendProfile(f) {
   if (current !== revision) return;
   clearInterval(tick);
   const name = text(f.alias);
+  const test = testConnection(f);
   const means = help(t(...TRUST_MEANS[f.trust]));
   const level = select(t("Trust", "مستوى الثقة"), LEVELS, f.trust);
   level.i.onchange = () => means.replaceChildren(t(...TRUST_MEANS[level.value]));
@@ -101,7 +102,9 @@ async function friendProfile(f) {
     actions(button(t("All friends", "كل الأصدقاء"), () => show(2), "quiet back", E.page, "back")),
     card(
       [name],
-      { tag: f.paused ? pill(t("Paused", "متوقف"), "warn") : pill(f.online ? t("Online", "متصل") : t("Offline", "غير متصل"), f.online ? "good" : "") },
+      { tag: statusPill(f) },
+      askedBanner(f),
+      statusLine(f) && cls(el("div", statusLine(f)), "friend-status"),
       hint(
         f.online
           ? t(`Paired since ${day(h.paired || Date.now() / 1000)}.`, `مقترن منذ ${day(h.paired || Date.now() / 1000)}.`)
@@ -110,6 +113,8 @@ async function friendProfile(f) {
       ),
       cls(row(level.n, confirm(t("Change trust", "تغيير الثقة"), () => t(["Change trust for ", name.cloneNode(true), "?"], ["تغيير الثقة لدى ", name.cloneNode(true), "؟"]), () => t(...TRUST_MEANS[level.value]), t("Change trust", "تغيير الثقة"), () => ["trust", f.id, level.value], "")), "row end"),
       means,
+      actions(button(t("Rename", "تغيير الاسم"), () => renameDialog(f)), f.paused ? null : test.open),
+      test.out,
       h.changed ? help(t(`Last changed ${day(h.changed)}.`, `آخر تغيير: ${day(h.changed)}.`)) : null,
       cls(el("details", el("summary", t("Device ID", "معرّف الجهاز")), help(t("Every PC has its own. Compare it with your friend only if you want to be sure it's still the same PC.", "لكل جهاز معرّف خاص. قارنه مع صديقك فقط إن أردت التأكد أنه الجهاز نفسه.")), idBlock(f.id)), "full"),
     ),

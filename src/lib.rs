@@ -1,6 +1,7 @@
 // Style only: Rust 1.100 suggests as_chunks for every fixed-size chunk. The media and capture code stays as reviewed.
 #![allow(clippy::chunks_exact_to_as_chunks)]
 use anyhow::{Result, anyhow, bail, ensure};
+use reason::Reason;
 use iroh::{Endpoint, EndpointId, SecretKey, endpoint::Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -18,11 +19,14 @@ pub mod media;
 pub mod github;
 pub mod ipc;
 pub mod mcp;
+mod names;
 mod pair;
 pub mod host;
 pub mod practice;
 mod quota;
 mod reach;
+mod reason;
+mod standing;
 mod review;
 mod bundle;
 mod calendar;
@@ -37,6 +41,7 @@ mod storage;
 pub mod suggest;
 pub mod telegram;
 pub mod update;
+pub mod usage;
 pub use kinlink_notifier::outside;
 mod voice;
 mod wire;
@@ -84,6 +89,8 @@ fn owned(home: &Path) -> Result<Shared> {
         .and_then(|w| w.upgrade())
         .ok_or(anyhow!("service unavailable"))
 }
+pub use names::known_form;
+pub use reason::code as reason;
 pub use social::chime_waiting;
 pub use storage::init;
 #[derive(Serialize, Deserialize, Clone)]
@@ -124,6 +131,15 @@ pub struct Peer {
     /// The practice friend of the first-friend tour. It never counts as a friend and never outlives a restart.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     practice: bool,
+    /// When this friend asked to be trusted, until the owner answers. 0 for never.
+    #[serde(default, skip_serializing_if = "zero")]
+    asked: u64,
+    /// The owner said "Not now": such questions stay quiet until then.
+    #[serde(default, skip_serializing_if = "zero")]
+    quiet: u64,
+}
+fn zero(n: &u64) -> bool {
+    *n == 0
 }
 impl Peer {
     /// A paired person, as opposed to a revoked one or the practice friend.
@@ -166,6 +182,10 @@ struct State {
     rates: HashMap<String, (u64, u32)>,
     /// How long each friend's project messages have held this state in the running minute.
     held: HashMap<String, (u64, std::time::Duration)>,
+    /// Messages taken in lately, by their ID, until their time has passed. None is taken twice, on any connection.
+    heard: HashMap<String, u64>,
+    /// What this PC last learned of each friend. Not kept over a restart.
+    looks: HashMap<String, standing::Look>,
 }
 type Shared = Arc<Mutex<State>>;
 fn now() -> u64 {
@@ -173,6 +193,12 @@ fn now() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs()
+        .saturating_add_signed(wrong_clock())
+}
+/// Debug builds can run with a clock that is wrong by some seconds, as two PCs at two homes do.
+fn wrong_clock() -> i64 {
+    static BY: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *BY.get_or_init(|| cfg!(debug_assertions).then(|| std::env::var("KINLINK_TEST_CLOCK").ok()?.parse().ok()).flatten().unwrap_or(0))
 }
 fn random() -> [u8; 32] {
     let mut bytes = [0; 32];
@@ -236,6 +262,9 @@ impl State {
             }
             "reveal" if a.len() == 2 => self.reveal(&a[1]),
             "accept" => self.accept(&a[1..]),
+            "rename" if a.len() == 3 => self.rename(&a[1], &a[2]),
+            // The owner's answer to a friend who asked to be trusted. Trust itself has its own command.
+            "trust-later" if a.len() == 2 => self.trust_later(&a[1]),
             "reject" if a.len() == 1 => {
                 self.pair = Default::default();
                 Ok(json!(true))
@@ -274,12 +303,8 @@ impl State {
             "friends" if a.len() == 1 => {
                 let active = self.peers.iter().filter(|(_, p)| p.real());
                 let friends = active.map(|(id, p)| {
-                    let online = self
-                        .links
-                        .values()
-                        .any(|c| c.close_reason().is_none() && c.remote_id().to_string() == *id);
                     let snoozed = (p.snoozed_until > now()).then_some(p.snoozed_until);
-                    Ok(json!({"id":id,"alias":p.alias,"trust":p.trust,"online":online,"paused":self.store.paused(id)?,"manual":self.store.manual(id)?,
+                    Ok(json!({"id":id,"alias":p.alias,"trust":p.trust,"online":self.online(id),"look":self.looks.get(id).map(standing::Look::view),"asked":p.asked > 0,"paused":self.store.paused(id)?,"manual":self.store.manual(id)?,
                         "snoozedUntil":snoozed,"activity":self.store.activity(id)?,"via":p.via.as_ref().map(reach::Via::kind),"reach":self.may_reach(id)}))
                 });
                 Ok(Value::Array(friends.collect::<Result<_>>()?))
@@ -329,6 +354,10 @@ async fn command(ep: &Endpoint, s: &Shared, a: Vec<String>) -> Result<Value> {
     if matches!(a[0].as_str(), "media" | "voice") {
         return media::exec(ep, s, &a).await;
     }
+    if a[0] == "usage" {
+        let home = s.lock().unwrap().home.clone();
+        return usage::command(&home, &a[1..]).await;
+    }
     if a[0] == "redteam" {
         return wire::redteam::owner(ep, s, &a).await;
     }
@@ -337,6 +366,14 @@ async fn command(ep: &Endpoint, s: &Shared, a: Vec<String>) -> Result<Value> {
     }
     if a.len() == 2 && a[0] == "release" {
         return mcp::release(ep, s, &a[1]).await;
+    }
+    if matches!(a[0].as_str(), "look" | "test" | "ask-trust") && a.len() == 2 {
+        return standing::window(ep, s, &a).await;
+    }
+    // A majlis starts only from the window. Tests of two separate programs have no window.
+    if cfg!(debug_assertions) && a[0] == "majlis" && s.lock().unwrap().dev_owner {
+        let home = s.lock().unwrap().home.clone();
+        return Box::pin(majlis::window(&home, &a[1..])).await;
     }
     if matches!(
         a[0].as_str(),
@@ -468,6 +505,8 @@ pub async fn run(home: &Path, n0: bool, unpaired_relay: bool) -> Result<()> {
         completed: Default::default(),
         rates: Default::default(),
         held: Default::default(),
+        heard: Default::default(),
+        looks: Default::default(),
     }));
     owners()
         .lock()

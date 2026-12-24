@@ -205,7 +205,7 @@ impl Board {
         ensure!(
             e.creator != e.guest
                 && (e.actor == e.creator || e.actor == e.guest)
-                && e.at <= now() + 120,
+                && e.at <= now() + wire::SKEW,
             "stale or invalid event"
         );
         // Each side has its own number of entries, and the last place is for ending the project.

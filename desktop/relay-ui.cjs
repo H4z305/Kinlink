@@ -189,7 +189,7 @@ function bridge([lang, theme, made]) {
     assert.deepEqual((await calls("redeem"))[0][1], "ab".repeat(130), "a code broken up by a chat app still works");
     assert.equal((await page.evaluate(() => clip)).at(-1), "ab".repeat(32) + "." + "cd".repeat(32));
     await snap("6-digits-host");
-    assert.equal(await page.locator("#page input[pattern]").inputValue(), "friend");
+    assert.equal(await page.locator('#page input[maxlength="96"]').inputValue(), "friend");
     await press("Accept", "قبول");
     await press("Allow this friend on my relay", "اسمح لهذا الصديق على خادمي");
     assert.deepEqual(await calls("host", "allow"), [["host", "allow", "7c21".repeat(16)]]);

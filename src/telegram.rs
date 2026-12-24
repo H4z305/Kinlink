@@ -855,6 +855,8 @@ pub(super) mod tests {
             completed: Default::default(),
             rates: Default::default(),
             held: Default::default(),
+            heard: Default::default(),
+            looks: Default::default(),
             peers: HashMap::from([(
                 "peer".into(),
                 Peer {
@@ -868,6 +870,8 @@ pub(super) mod tests {
                     commit: String::new(),
                     via: None,
                     practice: false,
+                    asked: 0,
+                    quiet: 0,
                 },
             )]),
         };

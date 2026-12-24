@@ -106,6 +106,11 @@ Section "Uninstall"
     FileRead $1 $Id
     FileClose $1
   ${EndIf}
+  ; Claude Code must not be left with a status line that calls a program that is gone.
+  ${If} $Id == ""
+    nsExec::Exec '"$INSTDIR\kl.exe" --home "$APPDATA\Kinlink" claude-usage --off'
+    Pop $0
+  ${EndIf}
   Delete "$INSTDIR\kinlink.exe"
   Delete "$INSTDIR\kl.exe"
   Delete "$INSTDIR\kinlink-box.tar"

@@ -9,6 +9,15 @@ async fn main() -> anyhow::Result<()> {
         return media_check(&std::env::args().skip(2).collect::<Vec<_>>());
     }
     let (home, mut args) = kinlink_core::args()?;
+    // Run by Claude Code for its status line. Never a reason for that line to fail.
+    if args == ["claude-usage"] || args == ["claude-usage", "--pass"] {
+        kinlink_core::usage::status_line(&home, args.len() == 2);
+        return Ok(());
+    }
+    // The uninstaller's: takes Kinlink out of Claude Code's status line again.
+    if args == ["claude-usage", "--off"] {
+        return kinlink_core::usage::claude_off();
+    }
     if args.len() == 2 && args[0] == "mcp" {
         return kinlink_core::mcp::serve(&home, &args[1]).await;
     }

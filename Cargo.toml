@@ -4,7 +4,7 @@ resolver = "3"
 
 [package]
 name = "kinlink-core"
-version = "0.7.0"
+version = "0.7.1"
 license = "Apache-2.0"
 edition = "2024"
 
@@ -34,7 +34,7 @@ image-webp = "=0.2.4"
 zune-jpeg = "=0.5.15"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys={version="=0.61.2",features=["Win32_Security_Cryptography","Win32_Security_Authorization","Win32_System_Threading","Win32_Storage_FileSystem","Win32_System_Pipes","Win32_UI_WindowsAndMessaging"]}
+windows-sys={version="=0.61.2",features=["Win32_Security_Cryptography","Win32_Security_Authorization","Win32_System_Threading","Win32_System_JobObjects","Win32_Storage_FileSystem","Win32_System_Pipes","Win32_UI_WindowsAndMessaging"]}
 
 # The window turns this parser feature on through Tauri. The tests have it too, so they judge what is shipped.
 [dev-dependencies]

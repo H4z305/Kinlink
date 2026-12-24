@@ -67,11 +67,25 @@ Each friend gets 4 connections at a time, 120 new ones, 6 pings and 120 requests
 
 **What a friend learns without a click:** whether the owner is available, busy or away, and a return time rounded up to a quarter of an hour. Someone who asks all day could still recognise prayer times from when it changes, and from them roughly the region. In an accepted project: the board, and whether the owner is available. The usual hours, the time zone and "working now" are sent only for a project where the owner turned that on.
 
+**What a refusal says.** From 0.7.1 a paired friend may hear one of these when this PC refuses them, as a number and nothing more: you aren't trusted, our clocks are too far apart, a session is already open, the text can't be used, or you are paused. Anything else is "something else", also a declined request or a busy PC. They can also ask whether they are set to Trusted, and get a plain yes or no. A stranger, and a friend who was unpaired, gets the same silent hang-up as before, whatever the cause. From that silence a former friend can work out that they were unpaired. Before pairing is checked, the handshake shows anyone who knows the device ID whether this is 0.7.1 or newer.
+
+**Asking to be trusted** puts one question on the Friends page. Trust changes only by the owner's own click and a second confirmation. "Not now" keeps the question away for a day, and the friend isn't told.
+
+**Clocks.** Two paired PCs may differ by 5 minutes, because home PCs often drift. The time in a message doesn't say who sent it; the pinned keys of the connection do. What the time limits is how long a copy could be used, so each message ID is remembered, on every connection, for as long as the message could still pass, and an invitation to a majlis is used up once. A replay therefore needs the friend's own key, and then it gains nothing over a new message.
+
 **Reading what arrives.** All JSON from outside is read in one place, which refuses nesting deeper than 64 levels before a parser sees it. Without that, one small message from any paired friend could end the program, as it could up to version 0.6.1.
 
 ## Local programs and AI tools
 
 Any program of the same Windows user can call Kinlink's local pipe. It offers a status, a count of waiting items, a summary without names unless the owner turned names on, one of a fixed list of pages to open, and the MCP requests. MCP can search and draft. A draft waits for the owner, up to 10 minutes. The pipe has no command to approve, trust or send. A caller's name is a label, not proof. What a friend answers is shown in the window. The AI tool gets the owner's name for that friend, their trust and the number in the list, never an item's ID or description.
+
+## Usage of your own AI accounts
+
+When the owner opens *Doctor & quota*, Kinlink starts the installed Codex as `codex app-server`, asks it for the account's limits and ends it, with everything it started, within 20 seconds. Codex uses its own sign-in and its own connection. Kinlink never opens, copies or sends a sign-in of any provider. It looks for the program in the search path and in the folders its installers use, so a program planted there would be started, as it would be by the owner in a terminal.
+
+Claude Code gives its limits only to its status line. If the owner agrees to the exact change shown, Kinlink puts its own small program in front of that one entry in Claude Code's settings. The program sees all that Claude Code tells its status line, such as the folder and the model. It passes that on unchanged to the owner's own command, and keeps only the percentages and reset times. Turning it off, or uninstalling, takes the entry out again.
+
+On the disk are percentages, reset times and the time of reading. No request, reply or project ever carries them to a friend. A local AI tool can read them through MCP, as before.
 
 ## Workers
 
@@ -108,6 +122,7 @@ A manifest names one file, its size and SHA-256, and is signed with Ed25519. Kin
 - A relay learns who talks to whom and when.
 - A stolen identity key works until friends revoke it.
 - Many networks together can keep a relay busy. Anyone who knows its address can use up a daily limit, or cost its host money on a paid plan.
+- Two friends who both run 0.7.1 were tested over a relay on one PC, not yet for long over two home networks.
 - *Make my relay* was tested with a stand-in, not yet with the real Cloudflare.
 - On *Same network only* and on public relays, strangers can still knock. It costs this PC a little work each time.
 - Image, font and database libraries can have bugs of their own.

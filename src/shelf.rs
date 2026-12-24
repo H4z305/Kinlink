@@ -282,6 +282,7 @@ impl State {
                 ensure!(!self.peers[&id].practice, "practice friend");
                 let mut peer = self.peers[&id].clone();
                 peer.trust = level(&a[2])?;
+                peer.asked = 0;
                 if peer.trust != self.peers[&id].trust { 
                     peer.social.changed = now();
                 }

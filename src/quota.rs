@@ -29,7 +29,7 @@ fn band(p: f64) -> usize {
 }
 fn sample(v: &Value, read: Reader, t: u64) -> Value {
     let stamp = v["observed_at"].as_u64().filter(|s| *s <= t);
-    let stale = stamp.is_some_and(|s| t - s > 300);
+    let stale = stamp.is_some_and(|s| t - s > usage::OLD);
     let mut worst = None;
     let mut incomplete = false;
     let names = ["GREEN", "AMBER", "RED", "CRITICAL"];
@@ -132,7 +132,7 @@ pub fn report(home: &Path, args: &[String]) -> Result<Value> {
         args.first().map_or("everyday", String::as_str),
         args.get(1).map_or("", String::as_str),
     )?;
-    Ok(json!({"pools":pools,"advice":plan}))
+    Ok(json!({"pools":pools,"advice":plan,"tools":usage::states()}))
 }
 #[cfg(test)]
 mod tests {
@@ -143,8 +143,8 @@ mod tests {
             assert_eq!(band(p as f64), b)
         }
         let mut v = json!({"observed_at":10,"5h":{"used":95},"7d":{"used":0}});
-        assert_eq!(sample(&v, manual, 310)["band"], "CRITICAL");
-        assert_eq!(sample(&v, manual, 311)["band"], "UNKNOWN");
+        assert_eq!(sample(&v, manual, 10 + usage::OLD)["band"], "CRITICAL");
+        assert_eq!(sample(&v, manual, 11 + usage::OLD)["band"], "UNKNOWN");
         v["5h"]["used"] = json!(101);
         assert_eq!(sample(&v, manual, 11)["band"], "UNKNOWN");
     }

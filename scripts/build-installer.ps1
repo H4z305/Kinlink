@@ -22,6 +22,7 @@ $previousRelay=$env:KINLINK_RELAY_URL
 $previousFeed=$env:KINLINK_FEED_URL
 $previousRepo=$env:KINLINK_REPO_URL
 $previousFriends=$env:KINLINK_FRIENDS
+$previousEncoded=$env:CARGO_ENCODED_RUSTFLAGS
 try{
  foreach($url in $RelayUrl,$FeedUrl){
   if($url -and ($url -cnotmatch '^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._/-]*)?$' -or ![Uri]::IsWellFormedUriString($url,'Absolute'))){throw 'Expected an HTTPS URL without credentials, query or fragment'}
@@ -35,13 +36,22 @@ try{
  $env:KINLINK_VERSION=$Version
  if($PubKey){if($PubKey -notmatch '^[0-9a-f]{64}$'){throw 'bad public key'};$env:KINLINK_PUBKEY_OVERRIDE=$PubKey}else{Remove-Item Env:KINLINK_PUBKEY_OVERRIDE -ErrorAction SilentlyContinue}
  # Static CRT: the installed app must not need the Visual C++ runtime on a friend's PC.
- $env:RUSTFLAGS='-C target-feature=+crt-static'
+ # Folders of this PC are replaced by plain words, or panic messages and the linker would carry the builder's user name.
+ $flags=@('-Ctarget-feature=+crt-static','-Clink-arg=/PDBALTPATH:%_PDB%')
+ foreach($m in @{"$HOME\.cargo"='cargo';"$HOME\.rustup"='rustup';"$PWD"='kinlink'}.GetEnumerator()){$flags+="--remap-path-prefix=$($m.Key)=$($m.Value)"}
+ # This form takes folders with spaces.
+ $env:CARGO_ENCODED_RUSTFLAGS=$flags -join [char]0x1f
+ $env:RUSTFLAGS=$null
  if($FeedbackTo){if($FeedbackTo -notmatch '^[0-9a-f]{64}$'){throw 'bad feedback endpoint id'};$env:KINLINK_FEEDBACK_TO=$FeedbackTo}else{Remove-Item Env:KINLINK_FEEDBACK_TO -ErrorAction SilentlyContinue}
  $ErrorActionPreference='Continue'
  # Never relink the running desktop or replace its bundled guest image.
  & cargo build --target-dir target/installer --release --locked -p kinlink-core -p kinlink
  if($LASTEXITCODE){throw 'cargo build --release'}
  $ErrorActionPreference='Stop'
+ # The finished programs, not only the sources: nothing in them may name the builder or this PC.
+ . "$PSScriptRoot\scan-program.ps1"
+ $found=@(Find-InProgram @('target\installer\release\kinlink.exe','target\installer\release\kl.exe'))
+ if($found){$found|ForEach-Object{Write-Output "PRIVATE $_"};throw 'the finished programs hold private words; no installer was made'}
  $stage=Join-Path ([IO.Path]::GetTempPath()) ("kinlink-stage-"+[guid]::NewGuid())
  New-Item -ItemType Directory $stage,$OutDir -Force | Out-Null
  & python -X utf8 scripts/prepare-sandbox.py --installer
@@ -60,4 +70,4 @@ try{
  Remove-Item $stage -Recurse -Force
  & "$PSScriptRoot\sign-installer.ps1" $setup
  Write-Output $setup
-}finally{$env:KINLINK_FRIENDS=$previousFriends;$env:KINLINK_RELAY_URL=$previousRelay;$env:KINLINK_FEED_URL=$previousFeed;$env:KINLINK_REPO_URL=$previousRepo;$env:Path=$oldPath;$env:KINLINK_VERSION=$oldVersion;$env:RUSTFLAGS=$oldFlags;$env:KINLINK_PUBKEY_OVERRIDE=$oldKey;$env:KINLINK_FEEDBACK_TO=$oldFb;Pop-Location}
+}finally{$env:KINLINK_FRIENDS=$previousFriends;$env:KINLINK_RELAY_URL=$previousRelay;$env:KINLINK_FEED_URL=$previousFeed;$env:KINLINK_REPO_URL=$previousRepo;$env:Path=$oldPath;$env:KINLINK_VERSION=$oldVersion;$env:RUSTFLAGS=$oldFlags;$env:CARGO_ENCODED_RUSTFLAGS=$previousEncoded;$env:KINLINK_PUBKEY_OVERRIDE=$oldKey;$env:KINLINK_FEEDBACK_TO=$oldFb;Pop-Location}

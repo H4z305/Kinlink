@@ -54,9 +54,13 @@ impl Pc {
     async fn start(home: &Path) -> tokio::task::JoinHandle<Result<()>> {
         let dir = home.to_owned();
         let task = tokio::spawn(async move { run(&dir, true, false).await });
-        for _ in 0..100 {
+        // A busy PC may take its time. A service that ends says why.
+        for _ in 0..400 {
             if desktop(home, vec!["status".into()]).await.is_ok() {
                 return task;
+            }
+            if task.is_finished() {
+                panic!("service ended: {:?}", task.await);
             }
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }

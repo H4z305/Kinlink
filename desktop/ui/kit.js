@@ -170,14 +170,15 @@ function say(msg, error = false) {
       if (note.textContent === shown) note.replaceChildren();
     }, 3500);
 }
-function fail(err) {
+/// `e` is what Rust answered: one word for the cause. Where that word has a sentence, it says more than `err` can.
+function fail(err, e) {
   say(
-    err
+    reasonNote(e) ?? (err
       ? t(...err)
       : t(
           "That didn't work. Check the details and try again.",
           "لم تنجح العملية. راجع البيانات وحاول مرة أخرى.",
-        ),
+        )),
     true,
   );
 }
@@ -194,7 +195,7 @@ async function act(fn, err) {
     await fn();
     if (note.textContent === WORKING()) note.replaceChildren();
   } catch (e) {
-    if (!e?.shown) fail(err);
+    if (!e?.shown) fail(err, e);
   } finally {
     clearTimeout(slow);
     working = false;

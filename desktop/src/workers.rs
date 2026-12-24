@@ -350,9 +350,9 @@ impl Run {
         mut c: Command,
         f: impl FnOnce(&mut dyn BufRead, &mut dyn Write) -> Result<()> + Send + 'static,
     ) -> Result<()> {
-        use std::os::windows::io::AsRawHandle;
+        use std::os::windows::io::AsHandle;
         let mut child = c.spawn()?;
-        let _job = own_tree(child.as_raw_handle()).inspect_err(|_| {
+        let _job = kinlink_core::usage::own_tree(child.as_handle()).inspect_err(|_| {
             let _ = child.kill();
             let _ = child.wait();
         })?;
@@ -381,34 +381,6 @@ impl Run {
         res
     }
 }
-// Windows closes the job handle on shutdown, including an unexpected app exit.
-// This is lifecycle management for a trusted local program, not a sandbox.
-fn own_tree(process: std::os::windows::io::RawHandle) -> Result<std::os::windows::io::OwnedHandle> {
-    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
-    use windows_sys::Win32::System::JobObjects::*;
-    // SAFETY: the child owns the live process handle. We transfer ownership of the
-    // new job exactly once and pass the matching Win32 structure and byte count.
-    unsafe {
-        let raw = CreateJobObjectW(std::ptr::null(), std::ptr::null());
-        if raw.is_null() {
-            return Err(std::io::Error::last_os_error().into());
-        }
-        let job = OwnedHandle::from_raw_handle(raw);
-        let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        if SetInformationJobObject(
-            job.as_raw_handle(),
-            JobObjectExtendedLimitInformation,
-            (&limits as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
-            std::mem::size_of_val(&limits) as u32,
-        ) == 0
-            || AssignProcessToJobObject(job.as_raw_handle(), process) == 0
-        {
-            return Err(std::io::Error::last_os_error().into());
-        }
-        Ok(job)
-    }
-}
 struct Terminal;
 impl Driver for Terminal {
     fn run(self, r: Run) -> Result<()> {
@@ -428,7 +400,8 @@ impl Driver for Terminal {
         let _job = child
             .as_raw_handle()
             .context("no process handle")
-            .and_then(own_tree)
+            // SAFETY: the child lives past this call and owns the handle.
+            .and_then(|h| kinlink_core::usage::own_tree(unsafe { std::os::windows::io::BorrowedHandle::borrow_raw(h) }))
             .inspect_err(|_| {
                 let _ = child.kill();
                 let _ = child.wait();

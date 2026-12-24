@@ -108,9 +108,6 @@ fn digits(s: &str) -> bool {
             }
         })
 }
-fn alias(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 48 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
-}
 async fn call(home: &Path, args: &[&str]) -> Result<Value> {
     kinlink_core::desktop(home, args.iter().map(|s| s.to_string()).collect()).await
 }
@@ -484,13 +481,18 @@ async fn execute(p: &Profile, args: Vec<String>) -> Result<Value> {
         ["practice", "redeem", code] if hex_code(code) => practice::window(home, &a[1..]).await,
         ["practice", "accept", sas] if digits(sas) => practice::window(home, &a[1..]).await,
         ["practice", "ask", query] if query.len() <= 512 => practice::window(home, &a[1..]).await,
-        ["ping", name] | ["fetch", name, _] | ["adopt", name, _] if alias(name) => {
+        ["ping" | "look" | "test" | "ask-trust" | "trust-later", name] | ["fetch" | "adopt", name, _] if kinlink_core::known_form(name) => {
             call(home, &a).await
         }
+        // The core tidies and judges the new name.
+        ["rename", id, name] if hex_code(id) && id.len() == 64 && name.len() <= 512 => call(home, &a).await,
+        // Usage of the owner's own AI accounts. None of it goes to a friend.
+        ["usage", "refresh", "open" | "now"] | ["usage", "manual", "clear"] | ["usage", "manual", _, _]
+        | ["usage", "claude", "preview" | "off"] | ["usage", "claude", "on", _] => call(home, &a).await,
         ["circle", "ask", query] if query.len() <= 512 => call(home, &a).await,
         ["tray", lang] if matches!(*lang, "ar" | "en") => Ok(p.tray.state(*lang == "ar")),
         ["wizard", ..] | ["onboard", ..] | ["workspace", ..] => execute_onboard(home, &a).await,
-        ["snooze", name, "1h" | "8h" | "1d" | "off"] if alias(name) => call(home, &a).await,
+        ["snooze", name, "1h" | "8h" | "1d" | "off"] if kinlink_core::known_form(name) => call(home, &a).await,
         // A group or Telegram invite: works once, for 5 minutes.
         ["invite", "5m"] => call(home, &a).await,
         ["existing"] => {
@@ -544,16 +546,21 @@ async fn execute(p: &Profile, args: Vec<String>) -> Result<Value> {
             }
             Ok(json!(code))
         }
-        ["doctor"] => {
-            let out = Command::new(std::env::current_exe()?.with_file_name("kl.exe"))
-                .creation_flags(0x08000000)
-                .arg("--home")
-                .arg(home)
-                .arg("doctor")
-                .output()?;
-            ensure!(out.status.success());
-            kinlink_core::outside::json(&out.stdout)
+        // The page asks for each part alone, so one that fails or hangs never takes the others along.
+        ["doctor", "app"] => {
+            let webview = tauri::webview_version().ok();
+            let waiting = kinlink_core::update::status(home)["available"] == true;
+            Ok(json!([{"key":"app","version":kinlink_core::update::VERSION,"webview":webview,
+                "status":if webview.is_none() { "FAIL" } else if waiting { "WARN" } else { "PASS" },
+                "why":if webview.is_none() { "app_webview" } else if waiting { "app_update" } else { "app" }}]))
         }
+        ["doctor", "fix"] => {
+            let dir = home.clone();
+            tokio::task::spawn_blocking(move || kinlink_core::doctor::run(&dir, &["--fix".into()])).await?
+        }
+        ["doctor", part] => kinlink_core::doctor::part(home, part).await,
+        // One fixed address: where Windows sets its clock.
+        ["clock-settings"] => Ok(json!(open("ms-settings:dateandtime"))),
         ["social", "digest" | "sounds"] | ["social", "profile" | "item" | "pause", _]
         | ["friends" | "preview" | "quota" | "invite" | "reject"]
         | ["reveal" | "redeem" | "discard" | "release" | "revoke", _]
@@ -602,6 +609,12 @@ async fn media_request(window: &tauri::WebviewWindow, home: &Path, args: Vec<Str
         _ => kinlink_core::media::window(home, &args).await,
     }
 }
+/// What the page learns of a failure: one of the fixed words in `reason.rs`, never the text of an error.
+type Why = &'static str;
+const NO: Why = "unknown";
+fn word(e: anyhow::Error) -> Why {
+    kinlink_core::reason(&e)
+}
 /// The page's only door. Pictures in any answer pass the gate in `media.rs`.
 #[tauri::command]
 async fn request(
@@ -609,78 +622,78 @@ async fn request(
     window: tauri::WebviewWindow,
     profile: tauri::State<'_, Profile>,
     args: Vec<String>,
-) -> Result<Value, ()> {
+) -> Result<Value, Why> {
     let said = answer(app, window, profile, args).await?;
-    tokio::task::spawn_blocking(move || kinlink_core::media::for_page(said)).await.map_err(|_| ())
+    tokio::task::spawn_blocking(move || kinlink_core::media::for_page(said)).await.map_err(|_| NO)
 }
 async fn answer(
     app: tauri::AppHandle,
     window: tauri::WebviewWindow,
     profile: tauri::State<'_, Profile>,
     mut args: Vec<String>,
-) -> Result<Value, ()> {
+) -> Result<Value, Why> {
     let _work = window::Work::begin();
     #[cfg(feature = "ui-test")]
     test_driver::CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     // The owner's Cloudflare token. It is taken out of the request at once and moved into the one job that uses it.
     if args.len() == 3 && args[0] == "host" && matches!(args[1].as_str(), "make" | "unmake") {
-        let token = host::make::Token::new(args.pop().ok_or(())?);
-        if window.label() != "main" { return Err(()); }
+        let token = host::make::Token::new(args.pop().ok_or(NO)?);
+        if window.label() != "main" { return Err(NO); }
         let task = if args[1] == "make" { host::make::Task::Make(token) } else { host::make::Task::Remove(token) };
-        return host::make::window(&profile.home, task).await.map_err(|_| ());
+        return host::make::window(&profile.home, task).await.map_err(word);
     }
     if args.first().is_some_and(|s| s == "workers") {
-        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(()); }
+        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(NO); }
         if args == ["workers", "folder"] {
-            let hwnd = window.hwnd().map_err(|_| ())?.0 as isize;
+            let hwnd = window.hwnd().map_err(|_| NO)?.0 as isize;
             return tokio::task::spawn_blocking(move || native::pick_folder(hwnd))
-                .await.map_err(|_| ())?.map_err(|_| ());
+                .await.map_err(|_| NO)?.map_err(word);
         }
         return tokio::task::spawn_blocking(move || workers::request(&args[1..]))
-            .await.map_err(|_| ())?.map_err(|_| ());
+            .await.map_err(|_| NO)?.map_err(word);
     }
     if args.first().is_some_and(|s| s == "project") {
-        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(()); }
-        return kinlink_core::project::window(&profile.home,&args[1..]).await.map_err(|_| ());
+        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(NO); }
+        return kinlink_core::project::window(&profile.home,&args[1..]).await.map_err(word);
     }
     if args.first().is_some_and(|s| s == "majlis") {
-        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(()); }
-        return kinlink_core::majlis::window(&profile.home,&args[1..]).await.map_err(|_| ());
+        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(NO); }
+        return kinlink_core::majlis::window(&profile.home,&args[1..]).await.map_err(word);
     }
     if args.first().is_some_and(|s| s == "media" || s == "voice") {
-        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(()); }
-        return media_request(&window, &profile.home, args).await.map_err(|_| ());
+        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(NO); }
+        return media_request(&window, &profile.home, args).await.map_err(word);
     }
     if args.first().is_some_and(|s| s == "sandbox") {
-        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(()); }
+        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(NO); }
         let home = profile.home.clone();
-        let hwnd = window.hwnd().map_err(|_| ())?.0 as isize;
+        let hwnd = window.hwnd().map_err(|_| NO)?.0 as isize;
         return tokio::task::spawn_blocking(move || collaboration::request(hwnd, &home, args))
-            .await.map_err(|_| ())?.map_err(|_| ());
+            .await.map_err(|_| NO)?.map_err(word);
     }
     // The path goes back to the settings form; the daemon checks it again when the owner saves.
     if args == ["calendar", "pick"] {
-        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(()); }
-        let hwnd = window.hwnd().map_err(|_| ())?.0 as isize;
+        if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(NO); }
+        let hwnd = window.hwnd().map_err(|_| NO)?.0 as isize;
         return tokio::task::spawn_blocking(move || native::pick_file(hwnd, native::CALENDAR))
-            .await.map_err(|_| ())?.map_err(|_| ());
+            .await.map_err(|_| NO)?.map_err(word);
     }
     if args == ["feedback", "capture"] {
-        let hwnd = window.hwnd().map_err(|_| ())?.0 as isize;
+        let hwnd = window.hwnd().map_err(|_| NO)?.0 as isize;
         return tokio::task::spawn_blocking(move || native::capture(hwnd, 52000))
             .await
-            .map_err(|_| ())?
-            .map_err(|_| ());
+            .map_err(|_| NO)?
+            .map_err(word);
     }
     if args == ["update", "install"] {
-        let launched = install_update(&profile.home).await.map_err(|_| ())?;
+        let launched = install_update(&profile.home).await.map_err(word)?;
         tauri::async_runtime::spawn(async move {
             tokio::time::sleep(Duration::from_millis(900)).await;
             app.exit(0);
         });
         return Ok(launched);
     }
-    execute(&profile, args).await.map_err(|_| ())
+    execute(&profile, args).await.map_err(word)
 }
 fn main() {
     // A PDF card is built by re-running this program with a flag; it exits before any window exists.

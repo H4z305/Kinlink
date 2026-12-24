@@ -201,7 +201,7 @@ function bridge([lang, theme]) {
       // The guest's whole job from here: the receipt, the digits and a name. The relay starts by itself.
       await page.getByLabel(T("Receipt from your friend", "الإيصال من صديقك")).fill("ab.cd");
       await press(T("Check receipt", "تحقق من الإيصال"));
-      await page.getByLabel(T("Alias", "الاسم المختصر")).fill("Rana");
+      await page.getByLabel(T("Name", "الاسم"), { exact: true }).fill("Rana");
       await press(T("Accept", "قبول"));
       await see(T("Your friend hosts the relay", "صديقك يستضيف الخادم"));
       assert.equal(await page.evaluate(() => calls.filter((c) => c[0] === "activate").length), 1);
@@ -215,7 +215,7 @@ function bridge([lang, theme]) {
       pairAt = Date.now();
       return show(1);
     });
-    await page.getByLabel(T("Alias", "الاسم المختصر")).fill("Sam");
+    await page.getByLabel(T("Name", "الاسم"), { exact: true }).fill("Sam");
     await press(T("Accept", "قبول"));
     const allow = T("Allow this friend on my relay", "اسمح لهذا الصديق على خادمي");
     await see(allow);

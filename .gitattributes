@@ -1,2 +1,2 @@
-# Every file exactly as it was tested, on every system.
+# The files are the same bytes everywhere. Signatures, checksums and the shipped relay depend on it.
 * -text

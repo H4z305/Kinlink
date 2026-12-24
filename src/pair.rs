@@ -155,8 +155,10 @@ impl State {
         let (id, port, challenge, remote, nonce, opening, via) =
             match outside::json(&hex::decode(input)?)? {
                 Code::Invite(o) => {
+                    // Their clock wrote this. The inviting PC ends the invite by its own clock, whatever this one says.
+                    ensure!(o.expires <= now() + 600 + wire::SKEW, Reason::ClockOff);
                     ensure!(
-                        valid(&o.challenge) && o.expires > now() && o.expires <= now() + 600,
+                        valid(&o.challenge) && o.expires.saturating_add(wire::SKEW) > now(),
                         "expired or invalid invite"
                     );
                     ensure!(
@@ -270,21 +272,13 @@ impl State {
         Ok(result)
     }
     pub fn accept(&mut self, args: &[String]) -> Result<Value> {
+        // A name that can't be used costs nothing: the digits were compared, and the owner types another one.
+        let alias = &self.new_name(args.get(1).map_or("", String::as_str), None)?;
         let p = self.pair.pending.take().ok_or(anyhow!("no pending pair"))?;
         ensure!(Instant::now() < p.deadline, "confirmation expired");
         ensure!(
             args.len() == 2 && !p.sas.is_empty() && args[0] == p.sas,
             "SAS mismatch"
-        );
-        let alias = &args[1];
-        ensure!(
-            !alias.is_empty()
-                && alias.len() <= 48
-                && alias
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-                && !self.peers.values().any(|v| &v.alias == alias),
-            "invalid alias"
         );
         let out = json!({"id":p.id,"offline_notice":p.secret});
         let commit = p.remote.ok_or(anyhow!("receipt required"))?;
@@ -299,6 +293,8 @@ impl State {
             snoozed_until: 0,
             via: p.via,
             practice: self.practice.as_ref().is_some_and(|(id, _)| *id == p.id),
+            asked: 0,
+            quiet: 0,
         };
         self.store.record("accepted", &p.id)?;
         self.store.save(&p.id, &peer)?;

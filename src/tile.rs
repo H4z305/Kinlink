@@ -28,12 +28,10 @@ impl State {
             return Ok(json!({"v":1,"sharing":false,"availability":availability,"pending":{"count":count}}));
         }
         let mut online: Vec<_> = self
-            .links
-            .values()
-            .filter(|c| c.close_reason().is_none())
-            .filter_map(|c| self.peers.get(&c.remote_id().to_string()))
-            .filter(|p| !p.revoked)
-            .map(|p| p.alias.as_str())
+            .peers
+            .iter()
+            .filter(|(id, p)| !p.revoked && self.online(id))
+            .map(|(_, p)| p.alias.as_str())
             .collect();
         online.sort();
         online.dedup();

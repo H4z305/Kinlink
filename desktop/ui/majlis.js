@@ -1,12 +1,14 @@
 // The Majlis page. Peer strings enter the DOM only through text() or code(), each inside a bidi isolate.
 // Commands are owner-written: the spec editor never copies a card into a command field.
 let inviteWaiting = false;
-function markInvite(b) {
+/// A dot in the sidebar, with words for those who can't see it.
+function markNav(b, on, words) {
   if (!b) return;
   b.querySelector(".nav-dot")?.remove();
-  if (inviteWaiting)
-    b.append(cls(el("span", cls(el("span", t("Invitation waiting", "دعوة بانتظارك")), "sr")), "nav-dot"));
+  if (on) b.append(cls(el("span", cls(el("span", words), "sr")), "nav-dot"));
 }
+let askWaiting = false;
+const markInvite = (b) => markNav(b, inviteWaiting, t("Invitation waiting", "دعوة بانتظارك"));
 const MJ = {
   root: null,
   key: "",
@@ -24,8 +26,8 @@ const MJ = {
 const ME = {
   friends: ["Couldn't load your friends. Refresh and try again.", "تعذّر تحميل قائمة أصدقائك. حدّث الصفحة وحاول مجددًا."],
   offer: [
-    "Couldn't send the invitation. Your friend must be trusted and connected, and the goal can't contain hidden formatting characters.",
-    "تعذّر إرسال الدعوة. يجب أن يكون صديقك موثوقًا ومتصلًا، وألّا يحتوي الهدف على رموز تنسيق مخفية.",
+    "Your friend's PC didn't take the invitation. Try again in a minute, or test the connection on the Friends page.",
+    "لم يقبل جهاز صديقك الدعوة. حاول بعد دقيقة، أو افحص الاتصال من صفحة الأصدقاء.",
   ],
   accept: ["Couldn't join. The invitation may have lapsed or been cancelled.", "تعذّر الانضمام. ربما انتهت صلاحية الدعوة أو أُلغيت."],
   end: ["The session had already ended.", "كانت الجلسة قد انتهت بالفعل."],
@@ -137,7 +139,7 @@ async function refreshNow() {
       : MJ.ended
         ? "ended"
         : "lobby"
-    : (s.active ? "live:" : s.incoming ? "in:" : "out:") + s.grant.nonce;
+    : (s.active ? "live:" : s.incoming ? "in:" : "out:") + s.grant.nonce + (s.waiting ? ":" + s.waiting.why : "");
   if (key !== MJ.key) await paint(key);
   else if (s?.active) updateLive(s);
 }
@@ -413,22 +415,21 @@ async function startFlow() {
         ),
       ]),
     ];
-    nav = [
-      back(1),
-      button(
-        t("Sign and invite", "توقيع ودعوة"),
-        async () => {
-          await rpc("majlis", "offer", friend.id, st.workspace, st.scope, st.minutes);
-          MJ.start = null;
-          MJ.focus = ".mj-pending h2";
-          await repaint();
-          say(t("Invitation signed and sent.", "وُقّعت الدعوة وأُرسلت."));
-        },
-        "primary",
-        ME.offer,
-        "sign",
-      ),
-    ];
+    const sign = button(
+      t("Sign and invite", "توقيع ودعوة"),
+      withFriend(friend, async () => {
+        const sent = await rpc("majlis", "offer", friend.id, st.workspace, st.scope, st.minutes);
+        MJ.start = null;
+        MJ.focus = ".mj-pending h2";
+        await repaint();
+        say(sent?.waiting ? t("Invitation signed. It goes out as soon as your friend can be reached.", "وُقّعت الدعوة، وتُرسل حالما يمكن الوصول إلى صديقك.") : t("Invitation signed and sent.", "وُقّعت الدعوة وأُرسلت."));
+      }),
+      "primary",
+      ME.offer,
+      "sign",
+    );
+    body.push(readyList(friend, sign));
+    nav = [back(1), sign];
   }
   return [
     card(
@@ -441,6 +442,40 @@ async function startFlow() {
   ];
 }
 
+/// What an invitation needs, looked up before it is signed and again every few seconds while the page is open.
+function readyList(f, sign) {
+  const list = cls(el("ul"), "conn-test"), box = cls(el("section", el("h3", t("Before you sign", "قبل التوقيع")), list), "mj-ready");
+  const line = (ok, said, act) => cls(el("li", icon(ok === true ? "check" : ok === false ? "close" : "timer", 18), el("span", said), act), ok === true ? "ok" : ok === false ? "bad" : "");
+  const n = () => text(f.alias);
+  const paint = (v) => {
+    const look = v?.look, why = look?.why, away = why === "offline" || why === "relay_unreachable";
+    const other = why && !away ? why : Math.abs(look?.clock ?? 0) > 300 ? "clock_off" : null;
+    const lines = [
+      line(true, t(["You set ", n(), " to Trusted"], ["جعلت ", n(), " موثوقًا"])),
+      !look
+        ? line(null, t(["Looking for ", n(), "…"], ["جارٍ البحث عن ", n(), "…"]))
+        : v.online
+          ? line(true, t([n(), " is connected"], [n(), " متصل"]))
+          : line(null, why === "relay_unreachable" ? reasonText(why, f) : t([n(), " isn't connected now. The invitation waits for them."], [n(), " غير متصل الآن. ستنتظره الدعوة."])),
+      look?.trusts === true ? line(true, t([n(), " set you to Trusted"], ["جعلك ", n(), " موثوقًا"])) : look?.trusts === false ? line(false, reasonText("not_trusted_by_friend", f), askTrustButton(f)) : null,
+      look?.old ? line(null, t([n(), " has an older Kinlink. The invitation still works if they set you to Trusted."], ["لدى ", n(), " إصدار أقدم من Kinlink. تصل الدعوة إن كان قد جعلك موثوقًا."])) : null,
+      other ? line(false, reasonText(other, f), reasonAction(other, f)) : null,
+    ];
+    list.replaceChildren(...lines.filter(Boolean));
+    sign.disabled = look?.trusts === false || !!other;
+  };
+  paint(null);
+  const again = async () => {
+    const v = await rpc("look", f.id).catch(() => null);
+    if (!box.isConnected && !first) return;
+    first = false;
+    if (v) paint(v);
+    setTimeout(() => box.isConnected && void again(), 5000);
+  };
+  let first = true;
+  void again();
+  return box;
+}
 // Signatures and terms. A session starts only when both PCs have signed the same terms.
 function signature(who, done) {
   return cls(
@@ -504,7 +539,14 @@ function signedTerms(g) {
   );
 }
 function pendingView(s, incoming) {
-  const g = s.grant;
+  const g = s.grant, w = s.waiting, friend = { id: s.peerId, alias: s.peer, trust: "trusted" };
+  const retry = async () => {
+    try {
+      await rpc("majlis", "retry", g.nonce);
+    } finally {
+      await repaint();
+    }
+  };
   const end = button(
     incoming ? t("Decline", "رفض") : t("Cancel invitation", "إلغاء الدعوة"),
     async () => {
@@ -519,9 +561,12 @@ function pendingView(s, incoming) {
     ? button(
         t("Sign and join", "توقيع وانضمام"),
         async () => {
-          await rpc("majlis", "accept", g.nonce);
-          MJ.focus = ".mj-composer textarea";
-          await majlisRefresh();
+          try {
+            await withFriend(friend, () => rpc("majlis", "accept", g.nonce))();
+          } finally {
+            MJ.focus = ".mj-composer textarea";
+            await majlisRefresh();
+          }
         },
         "primary lg",
         ME.accept,
@@ -531,9 +576,11 @@ function pendingView(s, incoming) {
   return card(
     incoming
       ? t([text(s.peer), " invited you to a majlis"], ["دعوة إلى مجلس من ", text(s.peer)])
-      : t(["Waiting for ", text(s.peer), " to sign"], ["بانتظار توقيع ", text(s.peer)]),
+      : w
+        ? t(["Waiting for ", text(s.peer)], ["بانتظار ", text(s.peer)])
+        : t(["Waiting for ", text(s.peer), " to sign"], ["بانتظار توقيع ", text(s.peer)]),
     {
-      tag: pill(incoming ? t("Your signature needed", "بانتظار توقيعك") : t("Invitation sent", "أُرسلت الدعوة"), "warn"),
+      tag: pill(incoming ? t("Your signature needed", "بانتظار توقيعك") : w ? (w.trying ? t("Not delivered yet", "لم تصل بعد") : t("Couldn't be delivered", "تعذّر إيصالها")) : t("Invitation sent", "أُرسلت الدعوة"), w && !w.trying ? "bad" : "warn"),
       tone: incoming ? "hero mj-pending mj-invite" : "wait mj-pending",
     },
     cls(
@@ -546,7 +593,8 @@ function pendingView(s, incoming) {
       "mj-sigs",
     ),
     termsList(g),
-    hint(
+    w ? el("div", hint(reasonText(w.why, friend) || t(...ME.offer)), w.trying ? hint(t(`Kinlink delivers the invitation by itself as soon as that changes, until ${hhmm(g.end)}.`, `يوصل Kinlink الدعوة تلقائيًا حالما يتغير ذلك، حتى ${hhmm(g.end)}.`), "muted") : actions(reasonAction(w.why, friend), button(t("Try again", "إعادة المحاولة"), retry, "", ME.offer))) : null,
+    w ? null : hint(
       incoming
         ? t(
             `Signing joins the majlis until ${hhmm(g.end)}. Either of you can end it at any time, and nothing runs on this PC unless you approve it.`,

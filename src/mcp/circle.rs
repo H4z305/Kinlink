@@ -72,7 +72,8 @@ pub(super) async fn send(ep: &Endpoint, s: &Shared, d: Draft) -> Result<Value> {
             tasks.spawn(async move {
                 let args = ["query".into(), id.clone(), q];
                 let result = tokio::time::timeout(
-                    Duration::from_secs(3),
+                    // The first contact over a relay on another continent takes a few seconds.
+                    Duration::from_secs(12),
                     wire::dial_epoch(&ep, &s, &args, Some(&epoch)),
                 )
                 .await;
@@ -82,6 +83,7 @@ pub(super) async fn send(ep: &Endpoint, s: &Shared, d: Draft) -> Result<Value> {
         d.caller != "owner"
     };
     let mut offline = vec![];
+    let mut why = serde_json::Map::new();
     let mut hits = vec![];
     while let Some(done) = tasks.join_next().await {
         let (id, response) = done?;
@@ -100,6 +102,8 @@ pub(super) async fn send(ep: &Endpoint, s: &Shared, d: Draft) -> Result<Value> {
                 hits.push((p.trust, p.alias.clone(), hit));
             }
         } else {
+            let reason = response.map_or(Reason::Timeout, |r| r.err().map_or(Reason::Unknown, |e| reason::of(&e)));
+            why.insert(p.alias.clone(), json!(reason.code()));
             offline.push(p.alias.clone())
         }
     }
@@ -125,7 +129,7 @@ pub(super) async fn send(ep: &Endpoint, s: &Shared, d: Draft) -> Result<Value> {
             })
         })
         .collect::<Vec<_>>();
-    let result = json!({"items":items,"offline":offline,"limited":limited});
+    let result = json!({"items":items,"offline":offline,"why":why,"limited":limited});
     let mut st = s.lock().unwrap();
     ensure!(
         json!(st.audience(practice)) == d.body["recipients"],

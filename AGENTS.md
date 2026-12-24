@@ -21,6 +21,9 @@ Kinlink is a Windows desktop app: a Rust core (`src/`), a Tauri window (`desktop
 | `src/practice.rs` | the practice friend of the first-friend tour |
 | `src/shelf.rs`, `src/review.rs` | published items, trust, quarantine |
 | `src/majlis.rs`, `src/project.rs` | timed sessions and shared projects |
+| `src/board.rs`, `src/board/engine.rs` | boards: the rules, and the thread that runs approved ones |
+| `src/board/orca.rs`, `src/board/link.rs` | the only way to Orca's command line; the owner's choices about Orca |
+| `src/project/boards.rs` | what a shared project gives a board, and what a board tells it |
 | `src/mcp.rs` | the MCP server for local AI tools: search and draft only |
 | `src/ipc.rs` | the local pipe. Any program of this user can call it, so it offers almost nothing |
 | `src/update.rs` | signed updates |
@@ -29,6 +32,7 @@ Kinlink is a Windows desktop app: a Rust core (`src/`), a Tauri window (`desktop
 | `desktop/src/app.rs` | the window: a fixed list of requests the page may make |
 | `desktop/ui/` | the pages. `kit.js` has the parts, `t("English", "عربي")` every text |
 | `relay-worker/` | the relay for Cloudflare Workers. Run `node bundle.mjs` there after a change: the app ships `relay.js` |
+| `crates/fake-orca` | a stand-in for Orca's command line in tests. Never part of a release |
 | `crates/kl-rogue` | a hostile peer for tests. Never part of a release |
 
 ## Never weaken
@@ -48,6 +52,8 @@ Kinlink is a Windows desktop app: a Rust core (`src/`), a Tauri window (`desktop
 13. A paired friend learns why they were refused only through `Reason::to_friend`. A stranger always gets 0. Trust never rises without the owner's click.
 14. Usage numbers never go into a message to a friend, and no code reads a provider's sign-in.
 15. A signed project entry keeps the rule it was signed under: a stricter one stops the project for good. New rules apply to what the owner writes, and `view` shows hidden characters as codes.
+16. A worker in Orca starts only from a board whose digest the owner approved, with exactly that text. Nothing from a friend starts, changes or steers one, and a step after a friend's step waits for the owner's click.
+17. Kinlink's terminal in Orca never runs a shell that reads input. Kinlink passes no pairing code and none of Orca's variables on, and stops only workers it started.
 
 ## Before you finish
 

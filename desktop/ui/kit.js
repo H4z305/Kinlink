@@ -127,6 +127,8 @@ const ICONS = {
   // A board with three lanes.
   projects: ["M4 5h16v14H4z", "M9.4 5v14", "M14.7 5v14"],
   back: ["m14.5 6-6 6 6 6"],
+  // Steps that follow each other: one leads to two.
+  boards: ["M4 9.5h5v5H4z", "M15 4.5h5v5h-5z", "M15 14.5h5v5h-5z", "M9 12h3", "M15 7h-3v10h3"],
   star: ["m12 4 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"],
   down: ["M12 5v13", "m6.5 12.5 5.5 5.5 5.5-5.5"],
 };

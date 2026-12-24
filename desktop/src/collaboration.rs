@@ -205,9 +205,10 @@ pub fn request(hwnd: isize, home: &Path, args: Vec<String>) -> Result<Value> {
             IDLE.store(minutes, Ordering::Relaxed);
             Ok(json!(true))
         }
-        ["joint", nonce, "orca", token, options] => {
+        // The step as it was approved, once. It fills a draft on a board, where the owner picks the agent and approves again.
+        ["joint", nonce, "orca", token] => {
             s.bind_majlis(kinlink_core::majlis::permit(home, nonce)?)?;
-            crate::workers::dispatch(s.take_orca_spec(token)?, options)
+            kinlink_core::board::from_spec(home, &s.take_orca_spec(token)?.0)
         }
         ["joint", nonce, op, value] => {
             let count = s.bind_majlis(kinlink_core::majlis::permit(home, nonce)?)?;

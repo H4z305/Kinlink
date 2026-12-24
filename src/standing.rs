@@ -17,12 +17,14 @@ pub(super) struct Look {
     ms: Option<u64>,
     /// Their clock minus ours, in seconds.
     clock: Option<i64>,
+    /// The kinds of agents they run in Orca, if they chose to say so.
+    works: Option<Vec<String>>,
 }
 /// A friend counts as there for this long after the last sign of them. The page asks again every 30 seconds.
 const FRESH: u64 = 75;
 impl Look {
     pub(super) fn view(&self) -> Value {
-        json!({"at":self.at,"why":self.failed.map(Reason::code),"old":self.old,"trusts":self.trusts,"ms":self.ms,"clock":self.clock})
+        json!({"at":self.at,"why":self.failed.map(Reason::code),"old":self.old,"trusts":self.trusts,"ms":self.ms,"clock":self.clock,"works":self.works})
     }
 }
 /// There, but not able to do this. Everything else means nobody was reached.
@@ -68,6 +70,24 @@ impl State {
     /// The clock differences seen so far.
     pub(super) fn clocks(&self) -> Vec<i64> {
         self.looks.iter().filter(|(id, _)| self.peers.get(*id).is_some_and(Peer::real)).filter_map(|(_, l)| l.clock).collect()
+    }
+    /// What this PC tells a friend about its agents: nothing, unless the owner turned it on, and never to a stranger.
+    pub(super) fn told(&self, id: &str, new: bool) -> Option<Vec<String>> {
+        #[cfg(windows)]
+        if new && self.peers.get(id).is_some_and(|p| p.real() && p.trust >= Trust::Friend) {
+            return board::link::told(&self.home);
+        }
+        #[cfg(not(windows))]
+        let _ = (id, new);
+        None
+    }
+    pub(super) fn heard_of_tools(&mut self, id: &str, works: Option<Vec<String>>) {
+        #[cfg(windows)]
+        if let Some(l) = self.look_at(id) {
+            l.works = works.map(board::link::known);
+        }
+        #[cfg(not(windows))]
+        let _ = (id, works);
     }
     /// A friend asks to be trusted. It becomes a question on the Friends page, once, and nothing else.
     pub(super) fn trust_asked(&mut self, id: &str) -> Result<()> {

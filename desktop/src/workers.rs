@@ -6,7 +6,7 @@ use std::{
     collections::VecDeque,
     io::{BufRead, BufReader, Read, Write},
     os::windows::process::CommandExt,
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::{Command, Stdio},
     sync::{
         Arc, Mutex,
@@ -159,7 +159,6 @@ struct Run {
     prompt: String,
     image: String,
     keyboard: mpsc::Receiver<String>,
-    route: Option<(String, String, String)>,
 }
 trait Driver {
     fn run(self, r: Run) -> Result<()>;
@@ -169,7 +168,6 @@ fn start(
     root: &str,
     prompt: &str,
     image: &str,
-    route: Option<(String, String, String)>,
 ) -> Result<V> {
     let root = PathBuf::from(root);
     ensure!(
@@ -218,22 +216,17 @@ fn start(
         prompt: prompt.into(),
         image: image.into(),
         keyboard,
-        route,
     };
     thread::spawn(move || {
-        let orca = r.a.kind == "Orca";
         let result = match r.a.kind {
             "PTY" => Terminal.run(r),
             "Claude" => protocol::Claude.run(r),
-            "ACP" => protocol::Acp.run(r),
-            _ => Orca.run(r),
+            _ => protocol::Acp.run(r),
         };
         let status = if s.stopped() {
             "stopped"
         } else if result.is_err() {
             "failed"
-        } else if orca {
-            "dispatched"
         } else {
             "finished"
         };
@@ -252,7 +245,6 @@ pub fn shutdown() {
 pub fn request(args: &[String]) -> Result<V> {
     let parts = args.iter().map(String::as_str).collect::<Vec<_>>();
     match parts.as_slice() {
-        ["orca"] => Ok(json!(detect("orca"))),
         ["detect"] => Ok(json!(agents().iter().map(Agent::info).collect::<Vec<_>>())),
         ["start", info, root, prompt, img] => {
             let chosen: V = kinlink_core::outside::text(info)?;
@@ -260,7 +252,7 @@ pub fn request(args: &[String]) -> Result<V> {
                 .into_iter()
                 .find(|a| a.info() == chosen)
                 .context("unconfirmed")?;
-            start(a, root, prompt, img, None)
+            start(a, root, prompt, img)
         }
         ["list"] | ["list", _] => {
             let seen = parts.get(1).copied().unwrap_or("");
@@ -377,7 +369,6 @@ impl Run {
         }
         let _ = child.kill();
         let _ = child.wait();
-        ensure!(self.a.kind != "Orca", "dispatch exit unknown");
         res
     }
 }
@@ -449,76 +440,5 @@ impl Driver for Terminal {
         child.kill()?;
         child.wait()?;
         Ok(())
-    }
-}
-pub fn dispatch((spec, hash): (String, String), opts: &str) -> Result<V> {
-    ensure!(kinlink_core::sandbox::sha256(&spec) == hash);
-    let [root, model, effort, path]: [String; 4] = kinlink_core::outside::text(opts)?;
-    let exe = detect("orca").context("orca")?;
-    ensure!(
-        exe == Path::new(&path)
-            && !model.is_empty()
-            && model.len() < 80
-            && model.starts_with("gpt-")
-            && model
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b))
-            && matches!(effort.as_str(), "low" | "medium" | "high" | "xhigh")
-    );
-    start(
-        Agent {
-            kind: "Orca",
-            cli: exe.clone(),
-            exe,
-        },
-        &root,
-        &spec,
-        "",
-        Some((model, effort, hash)),
-    )
-}
-struct Orca;
-impl Driver for Orca {
-    fn run(self, r: Run) -> Result<()> {
-        let (model, effort, hash) = r.route.as_ref().context("approval")?;
-        let mut file = tempfile::Builder::new().suffix(".md").tempfile()?;
-        file.write_all(r.prompt.as_bytes())?;
-        file.flush()?;
-        // Hold read-only sharing through worker-start so the checked bytes cannot be replaced.
-        use std::os::windows::fs::OpenOptionsExt;
-        let file = file.into_temp_path();
-        let mut guard = std::fs::OpenOptions::new()
-            .read(true)
-            .share_mode(1)
-            .open(&file)?;
-        let mut actual = String::new();
-        guard.read_to_string(&mut actual)?;
-        ensure!(&kinlink_core::sandbox::sha256(&actual) == hash);
-        let mut c = r.command();
-        c.args([
-            "orchestration",
-            "worker-start",
-            "--environment",
-            "local",
-            "--worktree",
-            "new-child",
-            "--agent",
-            "codex",
-            "--model",
-            model,
-            "--effort",
-            effort,
-            "--spec-file",
-        ])
-        .arg(file.as_os_str())
-        .arg("--json");
-        let s = r.s.clone();
-        r.pipe(c, move |out, _| {
-            let mut b = String::new();
-            out.take(65537).read_to_string(&mut b)?;
-            ensure!(b.len() <= 65536 && kinlink_core::outside::text::<V>(&b)?.is_object());
-            s.emit(json!({"text":b}));
-            Ok(())
-        })
     }
 }

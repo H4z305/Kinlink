@@ -703,6 +703,7 @@ function cardView(c, side, s, draft = false) {
           ? null
           : actions(
               button(t("Approve as spec", "اعتماد كخطة عمل"), () => openEditor(c, side, s), side === "theirs" ? "primary" : "", null, "check"),
+              c.steps?.length ? button(t("Make a board", "إنشاء لوحة"), () => openBoard("steps", JSON.stringify({ name: String(c.title).slice(0, 60), about: [c.rationale, c.files_touched?.length ? "Files: " + c.files_touched.join(", ") : ""].filter(Boolean).join("\n\n").slice(0, 1900), steps: c.steps.slice(0, 24) })), "", null, "boards") : null,
             ),
       ]
     : [
@@ -1127,7 +1128,8 @@ function stepView(st, i, ready, next) {
       },
       ME.run,
     );
-    slots.push(a.node, orcaChoice(st));
+    slots.push(a.node);
+    if (withOrca()) slots.push(orcaStep(st));
   }
   if (cur === "running") slots.push(spinner(t("Running in the sandbox…", "جارٍ التشغيل في البيئة المعزولة…")));
   if (cur === "done" && st.output)

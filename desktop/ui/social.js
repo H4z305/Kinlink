@@ -104,7 +104,7 @@ async function friendProfile(f) {
       [name],
       { tag: statusPill(f) },
       askedBanner(f),
-      statusLine(f) && cls(el("div", statusLine(f)), "friend-status"),
+      (statusLine(f) || worksLine(f)) && cls(el("div", ...[statusLine(f), worksLine(f)].filter(Boolean)), "friend-status"),
       hint(
         f.online
           ? t(`Paired since ${day(h.paired || Date.now() / 1000)}.`, `مقترن منذ ${day(h.paired || Date.now() / 1000)}.`)

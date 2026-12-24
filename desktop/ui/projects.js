@@ -707,6 +707,10 @@ function projectRelay(p, person, alias, update, render, resume, plan, planBox, n
       p.presence.peer?.available &&
       p.presence.me.available &&
       actions(button(t("You're both here. Work together now", "كلاكما هنا، اعملا معًا الآن"), () => resume())),
+    active &&
+      p.version > 0 &&
+      p.tasks.some((x) => x.status !== "done") &&
+      actions(button(t("Put the open tasks on a board", "وضع المهام المفتوحة على لوحة"), () => openBoard("project", p.id), "", null, "boards")),
   );
   if (p.conflicts.length)
     arrival.append(

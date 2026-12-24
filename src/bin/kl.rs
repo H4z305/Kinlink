@@ -8,6 +8,12 @@ async fn main() -> anyhow::Result<()> {
     if std::env::args().nth(1).as_deref() == Some("media-check") {
         return media_check(&std::env::args().skip(2).collect::<Vec<_>>());
     }
+    // Fills the one terminal Kinlink opens in Orca, and takes no command there.
+    #[cfg(windows)]
+    if std::env::args().skip(1).eq(["orca-desk".to_string()]) {
+        kinlink_core::board::desk();
+        return Ok(());
+    }
     let (home, mut args) = kinlink_core::args()?;
     // Run by Claude Code for its status line. Never a reason for that line to fail.
     if args == ["claude-usage"] || args == ["claude-usage", "--pass"] {

@@ -607,8 +607,10 @@ const WZ_SUBS = [
   ["none", "No paid plan", "لا أدفع لأي اشتراك"],
   ["unknown", "Not sure", "لست متأكدًا"],
 ];
+let wizOrca = "";
 WZ.ais = async () => {
   const a = wiz.answers;
+  await orcaLoad();
   const found = new Set((wizDetect?.findings || []).map((f) => f.tool));
   const badge = () => pill(t("Found on this PC", "موجود في هذا الجهاز"), "good");
   const mcpText = otherField("aiText", a.ais.includes("mcp"), t("Which MCP client?", "أي عميل MCP؟"), {
@@ -616,9 +618,18 @@ WZ.ais = async () => {
     placeholder: t("For example: my editor's MCP extension", "مثلًا: إضافة MCP في محررنا"),
     help: t("Its name only. It goes into your instruction files.", "اسمه فقط، ويُكتب في ملفات التعليمات."),
   });
+  // Found on this PC: the answer is filled in, and counts once the owner goes on.
+  const orca = ORCA.loaded ? options(
+    t("Do you work with Orca?", "هل تعمل مع Orca؟"),
+    [["yes", t("Yes", "نعم"), null, ORCA.found ? badge() : null], ["later", t("Not yet, what is it?", "ليس بعد، ما هو؟")], ["no", t("No", "لا")]],
+    wizOrca || ORCA.works || (ORCA.found ? "yes" : ""),
+    { onChange: (v) => { wizOrca = v; orcaMore.hidden = v !== "later"; } },
+  ) : null;
+  const orcaMore = orcaExplain();
+  orcaMore.hidden = !orca || orca.value !== "later";
   const tools = options(
     t("Which AI tools do you use?", "ما أدوات الذكاء الاصطناعي التي تستخدمها؟"),
-    WZ_AIS.map(([key, name, en, arabic]) => [
+    WZ_AIS.filter(([k]) => k !== "orca" || ORCA.works !== "no").map(([key, name, en, arabic]) => [
       key,
       Array.isArray(name) ? t(...name) : name,
       t(en, arabic),
@@ -680,7 +691,7 @@ WZ.ais = async () => {
   });
   const subs = options(
     t("Which plans do you pay for?", "ما الاشتراكات التي تدفع مقابلها؟"),
-    WZ_SUBS.map(([key, en, arabic]) => [key, t(en, arabic)]),
+    WZ_SUBS.filter(([k]) => k !== "orca" || ORCA.works !== "no").map(([key, en, arabic]) => [key, t(en, arabic)]),
     a.subscriptions,
     {
       multiple: true,
@@ -717,6 +728,7 @@ WZ.ais = async () => {
       detect,
       tools.n,
       mcpText.n,
+      orca ? card(null, {}, orca.n, orcaMore) : null,
       helpNew,
       card(
         null,
@@ -736,7 +748,10 @@ WZ.ais = async () => {
         ? t("Choose at least one AI tool, or “I'm not sure yet”.", "اختر أداة واحدة على الأقل، أو «لست متأكدًا بعد».")
         : !a.subscriptions.length
           ? t("Choose at least one plan, or “Not sure”.", "اختر اشتراكًا واحدًا على الأقل، أو «لست متأكدًا».")
-          : (a.ais.includes("mcp") && textProblem(a.aiText, 60)) || (a.subscriptions.includes("api") && textProblem(a.planText, 60)) || wizNext(),
+          : (a.ais.includes("mcp") && textProblem(a.aiText, 60)) || (a.subscriptions.includes("api") && textProblem(a.planText, 60)) || (async () => {
+              if (orca?.value) await orcaAnswer(orca.value);
+              return wizNext();
+            })(),
   };
 };
 WZ.work = async () => {

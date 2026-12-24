@@ -273,25 +273,71 @@ fn run() -> Result<()> {
         }
         println!("PASS {kind} {input} pinned fixture, bounded input and isolated controls")
     }
-    let opts = json!([path, "gpt-test", "low", root.join("orca.exe")]).to_string();
+    // Orca's workers have their own way in, the boards. No request of a local worker reaches Orca.
     ensure!(
-        req(&[
-            "start",
-            &json!({"kind":"Orca"}).to_string(),
-            path,
-            "peer",
-            ""
-        ])
-        .is_err()
+        req(&["start", &json!({"kind":"Orca"}).to_string(), path, "peer", ""]).is_err()
+            && req(&["orca"]).is_err() && !agents.to_string().contains("orca")
     );
-    let hash = kinlink_core::sandbox::sha256("approved step");
-    ensure!(workers::dispatch(("changed".into(), hash.clone()), &opts).is_err());
-    let id = workers::dispatch(("approved step".into(), hash), &opts)?;
-    ensure!(wait(&id, "")?.contains("dispatched") && root.join("args.json").exists());
-    println!("PASS Orca stub recorded disposable worktree, model, effort and exact temporary spec");
+    println!("PASS local workers never lead to Orca");
+    Ok(())
+}
+/// Kinlink's terminal in Orca, as Orca makes it: a cmd.exe that gets the line typed in. Whatever is typed after that, also
+/// Ctrl+C and Ctrl+Break's letter, must reach no shell.
+fn desk(kl: &std::path::Path) -> Result<()> {
+    use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+    let root = env::temp_dir().join(format!("kl-desk-{}", std::process::id()));
+    fs::create_dir(&root)?;
+    let pair = native_pty_system().openpty(PtySize { rows: 30, cols: 120, ..Default::default() })?;
+    let mut c = CommandBuilder::new("cmd.exe");
+    c.cwd(&root);
+    let mut child = pair.slave.spawn_command(c)?;
+    let (mut out, mut into) = (pair.master.try_clone_reader()?, pair.master.take_writer()?);
+    let shown = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let copy = shown.clone();
+    thread::spawn(move || {
+        let mut b = [0; 4096];
+        while let Ok(n @ 1..) = out.read(&mut b) {
+            copy.lock().unwrap().push_str(&String::from_utf8_lossy(&b[..n]));
+        }
+    });
+    into.write_all(b"\x1b[1;1R")?;
+    write!(into, "\"{}\" orca-desk & exit\r", kl.display())?;
+    let up = (0..100).any(|_| { thread::sleep(Duration::from_millis(50)); shown.lock().unwrap().contains("Typing here does nothing") });
+    // Shows that the check can fail: the same words do reach a shell that nobody holds.
+    let test = |into: &mut dyn Write| -> Result<bool> {
+        for words in ["\x03", "echo x>typed.txt\r", "\x03\x03", "echo x>typed.txt & rem \u{202e}\r\n"] {
+            into.write_all(words.as_bytes())?;
+            thread::sleep(Duration::from_millis(250));
+        }
+        Ok(root.join("typed.txt").exists())
+    };
+    let typed = test(&mut into)?;
+    let (alive, said) = (child.try_wait()?.is_none(), shown.lock().unwrap().clone());
+    let _ = child.kill();
+    let _ = child.wait();
+    drop(into);
+    let open = native_pty_system().openpty(PtySize::default())?;
+    let mut c = CommandBuilder::new("cmd.exe");
+    c.cwd(&root);
+    let mut bare = open.slave.spawn_command(c)?;
+    let mut into = open.master.take_writer()?;
+    let mut drain = open.master.try_clone_reader()?;
+    thread::spawn(move || { let mut b = [0; 4096]; while let Ok(1..) = drain.read(&mut b) {} });
+    into.write_all(b"\x1b[1;1R")?;
+    let shell = test(&mut into)?;
+    let _ = bare.kill();
+    let _ = bare.wait();
+    drop(into);
+    let _ = fs::remove_dir_all(&root);
+    ensure!(up && !typed && alive, "up {up}, typed {typed}, alive {alive}: {said}");
+    ensure!(shell, "the check itself proves nothing");
+    println!("PASS Kinlink's terminal in Orca holds, and no shell gets what is typed there");
     Ok(())
 }
 fn main() -> Result<()> {
+    if env::args().nth(1).as_deref() == Some("--desk") {
+        return desk(&env::current_exe()?.with_file_name("kl.exe"));
+    }
     if env::args().nth(1).as_deref() == Some("--kinlink-mcp") {
         return workers::serve();
     }
@@ -316,30 +362,6 @@ fn main() -> Result<()> {
             ensure!(line.trim() == "echo");
             println!("echo-ok");
             thread::sleep(Duration::from_secs(30))
-        }
-        "orca" => {
-            let args = env::args().skip(1).collect::<Vec<_>>();
-            ensure!(
-                args[..13]
-                    == [
-                        "orchestration",
-                        "worker-start",
-                        "--environment",
-                        "local",
-                        "--worktree",
-                        "new-child",
-                        "--agent",
-                        "codex",
-                        "--model",
-                        "gpt-test",
-                        "--effort",
-                        "low",
-                        "--spec-file"
-                    ]
-                    && fs::read_to_string(&args[13])? == "approved step"
-            );
-            fs::write("args.json", json!(args).to_string())?;
-            emit(json!({"dispatch":"stub"}))
         }
         _ => bail!("fixture only"),
     }

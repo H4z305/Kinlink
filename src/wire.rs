@@ -8,6 +8,8 @@ const ALPN: &[u8] = b"kinlink/1";
 /// The same frames, from 0.7.1 on. Both ends learn from the handshake alone that the other knows the newer requests and
 /// the numbers in `reason.rs`. An older friend offers only the first name, and nothing changes for them.
 const NEWER: &[u8] = b"kinlink/1.1";
+/// The same again, from 0.8.0 on: an answer about standing may say what the friend works with. Nobody older is sent that.
+const LATEST: &[u8] = b"kinlink/1.2";
 /// How far apart the clocks of two paired PCs may be. Windows sets a home PC's clock about once a week, and some never.
 /// The time in a message only ends its life: the pinned keys of the connection say who sent it, and `State::heard`
 /// remembers its ID for as long as it could still pass.
@@ -40,7 +42,7 @@ pub async fn bind(config: &Config, key: SecretKey, n0: bool) -> Result<Endpoint>
     let relay = mode(config, n0)?;
     let mut b = Endpoint::builder(presets::Minimal)
         .secret_key(key)
-        .alpns(vec![NEWER.to_vec(), ALPN.to_vec()])
+        .alpns(vec![LATEST.to_vec(), NEWER.to_vec(), ALPN.to_vec()])
         .clear_ip_transports()
         .clear_address_lookup()
         .max_tls_tickets(0);
@@ -97,6 +99,9 @@ enum Body {
     Standing {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         trusted: Option<bool>,
+        /// From 0.8.0, and only when the friend chose to tell: the kinds of agents they run in Orca.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        works: Option<Vec<String>>,
     },
     /// From 0.7.1: "please trust me". It only puts a question before the friend.
     AskTrust {},
@@ -375,7 +380,7 @@ impl State {
                 majlis::receive(self, &id, event)?;
                 Body::Received {}
             }
-            Body::Standing { trusted: None } => Body::Standing { trusted: Some(self.peers[&id].trust == Trust::Trusted) },
+            Body::Standing { trusted: None, works: None } => Body::Standing { trusted: Some(self.peers[&id].trust == Trust::Trusted), works: self.told(&id, latest(c)) },
             Body::AskTrust {} => {
                 self.trust_asked(&id)?;
                 Body::Received {}
@@ -567,11 +572,14 @@ pub async fn serve(c: Connection, s: Shared, from: Option<SocketAddr>) -> Result
     result
 }
 fn newer(c: &Connection) -> bool {
-    c.alpn() == NEWER
+    c.alpn() == NEWER || latest(c)
+}
+fn latest(c: &Connection) -> bool {
+    c.alpn() == LATEST
 }
 async fn connect(ep: &Endpoint, addr: EndpointAddr) -> Result<Connection> {
-    let both = ConnectOptions::new().with_additional_alpns(vec![ALPN.to_vec()]);
-    Ok(ep.connect_with_opts(addr, NEWER, both).await?.await?)
+    let all = ConnectOptions::new().with_additional_alpns(vec![NEWER.to_vec(), ALPN.to_vec()]);
+    Ok(ep.connect_with_opts(addr, LATEST, all).await?.await?)
 }
 /// Whether this PC is connected to its relay right now. iroh connects again by itself, at the latest every 16 seconds.
 pub(crate) fn relay_up(ep: &Endpoint) -> bool {
@@ -671,7 +679,7 @@ pub(crate) async fn dial_epoch(
         "notice" if epoch.is_some() && args.len() == 3 => Body::Notice {
             reply: outside::text(&args[2])?,
         },
-        "standing" if args.len() == 2 => Body::Standing { trusted: None },
+        "standing" if args.len() == 2 => Body::Standing { trusted: None, works: None },
         "ask-trust" if args.len() == 2 => Body::AskTrust {},
         "hop" if args.len() == 2 => Body::Hop {},
         "ping" if args.len() == 2 => Body::Ping {},
@@ -818,7 +826,7 @@ pub(crate) async fn dial_epoch(
                     | (Body::ShelfQuery { .. }, Body::ShelfResults { .. })
                     | (Body::Fetch { .. }, Body::Artifact { .. })
                     | (Body::Hop {}, Body::HopAccepted {})
-                    | (Body::Standing { .. }, Body::Standing { trusted: Some(_) })
+                    | (Body::Standing { .. }, Body::Standing { trusted: Some(_), .. })
                     | (Body::AskTrust {}, Body::Received {})
                     | (Body::Ping {}, Body::Pong { .. })
                     | (
@@ -904,7 +912,12 @@ pub(crate) async fn dial_epoch(
     match sent {
         Ok(Ok(v)) => {
             let trusts = v["kind"].as_str().filter(|k| *k == "standing").and_then(|_| v["trusted"].as_bool());
-            s.lock().unwrap().reached(&id, t.old == Some(true), Some(waited), trusts);
+            let mut st = s.lock().unwrap();
+            st.reached(&id, t.old == Some(true), Some(waited), trusts);
+            if v["kind"] == "standing" {
+                st.heard_of_tools(&id, outside::text(&v["works"].to_string()).ok());
+            }
+            drop(st);
             Ok(v)
         }
         failed => {

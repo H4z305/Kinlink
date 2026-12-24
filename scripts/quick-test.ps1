@@ -11,7 +11,7 @@ function Step([scriptblock]$run,$what){
 }
 try{
  # The window build expects the sandbox image beside it only when it is packaged, so nothing is downloaded here.
- Step {cargo build --locked -p kinlink-core -p kinlink} 'build'
+ Step {cargo build --locked -p kinlink-core -p kinlink -p fake-orca} 'build'
  Step {cargo test --locked -p kinlink-core -p kinlink-notifier -p kinlink-onboard --lib --bins --tests -- --test-threads=4} 'unit tests'
  if($Page){
   if(!(Test-Path desktop\node_modules)){Step {npm.cmd ci --prefix desktop --ignore-scripts} 'page test tools'}

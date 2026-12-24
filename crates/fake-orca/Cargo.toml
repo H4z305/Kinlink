@@ -1,0 +1,10 @@
+# Test-only stand-in for the `orca`, `claude` and `codex` command lines. Never part of a release. It keeps everything in
+# the folder it lies in, starts nothing and contacts nothing.
+[package]
+name="fake-orca"
+version="0.0.0"
+license = "Apache-2.0"
+edition="2024"
+publish=false
+[dependencies]
+serde_json="=1.0.157"

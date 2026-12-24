@@ -1093,6 +1093,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "fake-orca"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "fallible-iterator"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2339,7 +2346,7 @@ dependencies = [
 
 [[package]]
 name = "kinlink"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -2362,7 +2369,7 @@ dependencies = [
 
 [[package]]
 name = "kinlink-core"
-version = "0.7.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

@@ -74,9 +74,10 @@ const pages = [
   ["media","Pictures & files","الصور والملفات","Share pictures and PDFs, and look at what friends share. Pictures are cleaned on this PC first, and PDFs are never opened.","شارك الصور وملفات PDF، وشاهد ما يشاركه أصدقاؤك. تُنظَّف الصور على هذا الجهاز أولًا، ولا تُفتح ملفات PDF أبدًا."],
   ["voice","Voice notes","الملاحظات الصوتية","Turn a voice note to your Telegram bot into text on this PC, then send the text to a friend after you approve it.","حوّل ملاحظة صوتية إلى بوت تيليجرام إلى نص على هذا الجهاز، ثم أرسل النص إلى صديق بعد موافقتك."],
   ["projects","Projects","المشاريع","Plan and build something with a trusted friend, together or in turns.","خطّط وأنجز مع صديق موثوق، معًا أو بالتناوب."],
+  ["boards","Boards","اللوحات","Turn agreed steps into work: agents in your Orca, you, or a friend.","حوّل الخطوات المتفق عليها إلى عمل ينجزه وكلاؤك في Orca أو أنت أو صديقك."],
 ];
 // Sidebar order. Indexes stay stable because tour.js and older pages call show(n).
-const NAV = [0, 7, 1, 2, 9, 13, 10, 3, 4, 11, 12, 5, 8, 6];
+const NAV = [0, 7, 1, 2, 9, 13, 14, 10, 3, 4, 11, 12, 5, 8, 6];
 const MAJLIS_PAGE = 9;
 const NAV_ICON = { setup: "start", feedback: "send" };
 let page = 0,
@@ -295,13 +296,14 @@ async function show(i) {
   const frag = document.createDocumentFragment();
   try {
     if (i === 0) wizHead = null;
-    await [setup, pairing, friends, decisions, shelf, doctor, settings, workspace, feedbackPage, majlisPage, workersPage, mediaPage, voicePage, projectsPage][i](
+    await [setup, pairing, friends, decisions, shelf, doctor, settings, workspace, feedbackPage, majlisPage, workersPage, mediaPage, voicePage, projectsPage, boardsPage][i](
       frag,
       r,
     );
     if (r === revision) {
       panel.replaceChildren(frag);
       chrome();
+      void orcaAsk(r);
     }
   } catch (e) {
     if (r === revision)
@@ -1457,7 +1459,7 @@ async function friends(out, r) {
       ),
       "tags",
     );
-    const status = cls(el("div", statusLine(f)), "friend-status"), test = testConnection(f);
+    const status = cls(el("div", ...[statusLine(f), worksLine(f)].filter(Boolean)), "friend-status"), test = testConnection(f);
     cards.set(f.id, { tags, status });
     out.append(
       card(
@@ -1531,7 +1533,7 @@ async function friends(out, r) {
   watchFriends(list, r, (f) => {
     const c = cards.get(f.id);
     c.tags.firstChild.replaceWith(statusPill(f));
-    c.status.replaceChildren(...[statusLine(f)].filter(Boolean));
+    c.status.replaceChildren(...[statusLine(f), worksLine(f)].filter(Boolean));
   });
 }
 
@@ -2647,7 +2649,7 @@ async function settings(out) {
     return n;
   };
   jump(relay, "", t("Connection", "الاتصال"));
-  out.append(relay, relayMaker(), jump(majlisSettings(), "majlis", t("Majlis", "المجلس")), jump(await updatesCard(), "updates", t("Updates", "التحديثات")));
+  out.append(relay, relayMaker(), jump(await orcaSettings(), "orca", "Orca"), jump(majlisSettings(), "majlis", t("Majlis", "المجلس")), jump(await updatesCard(), "updates", t("Updates", "التحديثات")));
   if (!wiz) await loadWizard();
   out.append(
     card(

@@ -11,6 +11,8 @@ use std::{
     sync::{Arc, Mutex},
     time::{SystemTime, UNIX_EPOCH},
 };
+#[cfg(windows)]
+pub mod board;
 pub mod doctor;
 mod feedback;
 pub mod majlis;

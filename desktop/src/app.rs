@@ -559,6 +559,8 @@ async fn execute(p: &Profile, args: Vec<String>) -> Result<Value> {
             tokio::task::spawn_blocking(move || kinlink_core::doctor::run(&dir, &["--fix".into()])).await?
         }
         ["doctor", part] => kinlink_core::doctor::part(home, part).await,
+        // One fixed address: the page of Orca's makers.
+        ["orca-site"] => Ok(json!(open("https://orca.dev/"))),
         // One fixed address: where Windows sets its clock.
         ["clock-settings"] => Ok(json!(open("ms-settings:dateandtime"))),
         ["social", "digest" | "sounds"] | ["social", "profile" | "item" | "pause", _]
@@ -652,6 +654,12 @@ async fn answer(
         return tokio::task::spawn_blocking(move || workers::request(&args[1..]))
             .await.map_err(|_| NO)?.map_err(word);
     }
+    if args.first().is_some_and(|s| s == "board") {
+        // The test binary may run behind whatever the person at this PC is doing.
+        let front = window.is_focused().unwrap_or(false) || cfg!(feature = "ui-test") && std::env::var_os("KINLINK_TEST_FRONT").is_some();
+        if window.label() != "main" || !front { return Err(NO); }
+        return kinlink_core::board::window(&profile.home, &args[1..]).await.map_err(word);
+    }
     if args.first().is_some_and(|s| s == "project") {
         if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(NO); }
         return kinlink_core::project::window(&profile.home,&args[1..]).await.map_err(word);
@@ -739,6 +747,7 @@ fn main() {
         return;
     }
     collaboration::monitor(&home);
+    kinlink_core::board::monitor(&home);
     tauri::Builder::default()
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("local-navigation")

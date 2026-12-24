@@ -67,7 +67,9 @@ Each friend gets 4 connections at a time, 120 new ones, 6 pings and 120 requests
 
 **What a friend learns without a click:** whether the owner is available, busy or away, and a return time rounded up to a quarter of an hour. Someone who asks all day could still recognise prayer times from when it changes, and from them roughly the region. In an accepted project: the board, and whether the owner is available. The usual hours, the time zone and "working now" are sent only for a project where the owner turned that on.
 
-**What a refusal says.** From 0.7.1 a paired friend may hear one of these when this PC refuses them, as a number and nothing more: you aren't trusted, our clocks are too far apart, a session is already open, the text can't be used, or you are paused. Anything else is "something else", also a declined request or a busy PC. They can also ask whether they are set to Trusted, and get a plain yes or no. A stranger, and a friend who was unpaired, gets the same silent hang-up as before, whatever the cause. From that silence a former friend can work out that they were unpaired. Before pairing is checked, the handshake shows anyone who knows the device ID whether this is 0.7.1 or newer.
+**What a refusal says.** From 0.7.1 a paired friend may hear one of these when this PC refuses them, as a number and nothing more: you aren't trusted, our clocks are too far apart, a session is already open, the text can't be used, or you are paused. Anything else is "something else", also a declined request or a busy PC. They can also ask whether they are set to Trusted, and get a plain yes or no. A stranger, and a friend who was unpaired, gets the same silent hang-up as before, whatever the cause. From that silence a former friend can work out that they were unpaired. Before pairing is checked, the handshake shows anyone who knows the device ID whether this is from before 0.7.1, from before 0.8.0, or newer.
+
+**Working with Orca.** If the owner turns it on, friends on the level Friend or Trusted hear that they work with Orca, and which kinds of agents, from a fixed list of ten names. Nothing else about Orca leaves this PC: no names of the owner's own agents, no folders, projects, counts or usage. It is off until then, a stranger never hears it, and it is sent only to a Kinlink from 0.8.0 on. What a friend says is cut down to the same ten names.
 
 **Asking to be trusted** puts one question on the Friends page. Trust changes only by the owner's own click and a second confirmation. "Not now" keeps the question away for a day, and the friend isn't told.
 
@@ -81,7 +83,7 @@ Any program of the same Windows user can call Kinlink's local pipe. It offers a 
 
 ## Usage of your own AI accounts
 
-When the owner opens *Doctor & quota*, Kinlink starts the installed Codex as `codex app-server`, asks it for the account's limits and ends it, with everything it started, within 20 seconds. Codex uses its own sign-in and its own connection. Kinlink never opens, copies or sends a sign-in of any provider. It looks for the program in the search path and in the folders its installers use, so a program planted there would be started, as it would be by the owner in a terminal.
+When the owner opens *Doctor & quota*, Kinlink starts the installed Codex as `codex app-server`, asks it for the account's limits and ends it, with everything it started, within 20 seconds. The same happens before a step on a board starts Codex, if the last reading is older than 10 minutes. Codex uses its own sign-in and its own connection. Kinlink never opens, copies or sends a sign-in of any provider. It looks for the program in the search path and in the folders its installers use, so a program planted there would be started, as it would be by the owner in a terminal.
 
 Claude Code gives its limits only to its status line. If the owner agrees to the exact change shown, Kinlink puts its own small program in front of that one entry in Claude Code's settings. The program sees all that Claude Code tells its status line, such as the folder and the model. It passes that on unchanged to the owner's own command, and keeps only the percentages and reset times. Turning it off, or uninstalling, takes the entry out again.
 
@@ -93,6 +95,22 @@ An agent that the owner starts as a worker runs as the owner: with their files, 
 
 - **Claude's own program:** a question before every tool, reading included. Kinlink starts it without the owner's Claude settings, the folder's settings, hooks and other MCP servers, because each of them could let a tool run unasked. The sign-in stays, except one kept in those settings. Rules that an organisation installed on the PC still apply. Kinlink checks how Claude started and compares each tool result with the questions. If one is missing, it stops the run, but that one tool has run by then.
 - **Agents through an ACP adapter, and terminals:** no promise. They follow their own settings. Kinlink passes on the questions an adapter asks, and a terminal asks none.
+
+## Boards and Orca
+
+Orca runs AI agents on this PC, as the owner. A board hands it steps.
+
+- **What starts a worker:** the owner's approval of the whole board, by a digest over every word, the order, the agents, the workspace and the limit. The page shows the exact text first. If anything differs afterwards, nothing starts. Steps then start by themselves, in order, 2 at a time, 4 at most over all boards.
+- **What a friend can do to it: nothing.** Words from a project or a majlis fill a draft, marked as a friend's, with hidden characters shown as codes. Later changes to the project never reach an approved board. When the friend marks their own step as done, a step that waits for it asks for the owner's click. A result they share is shown for reading. It gets into a step only when the owner puts it there and approves again.
+- **What the friend learns:** the state of the owner's steps, as ordinary entries of the shared project: taken, in progress, stuck, done. A result only when the owner sends one, after seeing the text.
+- **Orca's answers are outside input.** Kinlink runs Orca's command line with a limit in time and size, reads JSON through the one place for it, takes only the fields it knows, and checks each ID against its pattern. Text from Orca or a worker is shown as text.
+- **Commands to Orca** carry no words of a step, a friend or a worker. Texts go through a temporary file that can't be changed while Orca reads it. None of Orca's environment variables are passed on, so a pairing code or another Orca in the environment never decides where a command goes, and every command names this PC's own Orca.
+- **Kinlink's own terminal.** Orca answers only callers with a terminal, so Kinlink opens one, and Orca may type into it that mail has come. It runs a small program that throws away all input, and closes with it. A shell there would take a worker's words for commands.
+- **Stopping:** only a worker that Kinlink started for that step, by its ID, after Orca has shown it in the board's own Run.
+- **After a crash or a lost answer** Kinlink looks for the one worker it doesn't know in that Run. It never starts a step twice by itself.
+- **Which agents have Kinlink as a tool** is changed by the agents' own commands, shown first. Only an entry that starts this Kinlink with this profile is ever removed.
+
+What remains: an agent in Orca can do what the owner can. Its permission questions are Orca's. Another program of the same Windows user can call Orca as Kinlink does, and can change Kinlink's files.
 
 ## The phone
 
@@ -123,6 +141,7 @@ A manifest names one file, its size and SHA-256, and is signed with Ed25519. Kin
 - A stolen identity key works until friends revoke it.
 - Many networks together can keep a relay busy. Anyone who knows its address can use up a daily limit, or cost its host money on a paid plan.
 - Two friends who both run 0.7.1 were tested over a relay on one PC, not yet for long over two home networks.
+- Boards were tested with a stand-in for Orca and one short run with a real one. A later Orca may answer differently. Kinlink then says so and starts nothing.
 - *Make my relay* was tested with a stand-in, not yet with the real Cloudflare.
 - On *Same network only* and on public relays, strangers can still knock. It costs this PC a little work each time.
 - Image, font and database libraries can have bugs of their own.

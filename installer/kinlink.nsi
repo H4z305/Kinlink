@@ -73,6 +73,21 @@ Section "Kinlink"
     ${LoopUntil} $2 >= 40
   ${EndIf}
   File "${SRC}\kinlink.exe"
+  ; kl.exe may be running: agents use it as a tool, and a tab in Orca holds it. A running program can't be replaced, but it
+  ; can be renamed. The old one goes at the next update, or with the uninstaller.
+  Delete "$INSTDIR\kl-old*.exe"
+  Delete "$INSTDIR\kl.exe"
+  ${If} ${FileExists} "$INSTDIR\kl.exe"
+    StrCpy $2 0
+    ${Do}
+      ClearErrors
+      Rename "$INSTDIR\kl.exe" "$INSTDIR\kl-old$2.exe"
+      ${IfNot} ${Errors}
+        ${Break}
+      ${EndIf}
+      IntOp $2 $2 + 1
+    ${LoopUntil} $2 >= 20
+  ${EndIf}
   File "${SRC}\kl.exe"
   File "${SRC}\kinlink-box.tar"
   File "${SRC}\LICENSE.txt"
@@ -114,6 +129,7 @@ Section "Uninstall"
   Delete "$INSTDIR\kinlink.exe"
   Delete "$INSTDIR\kl.exe"
   Delete "$INSTDIR\kinlink-box.tar"
+  Delete "$INSTDIR\kl-old*.exe"
   Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\NOTICE.txt"
   Delete "$INSTDIR\THIRD-PARTY-NOTICES.md"

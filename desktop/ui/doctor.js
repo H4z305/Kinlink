@@ -263,7 +263,7 @@ function checksCard(r) {
   const found = new Map(); // key: { status, why, friend? }, for the summary and the report
   const groups = [
     [t("Needed", "أساسي"), { app: ["app"], relay: ["relay"], clock: ["clock"], files: ["directory", "identity", "transcript"] }],
-    [t("Optional", "اختياري"), { telegram: ["telegram"], mcp: ["mcp"], wsl2: ["wsl2"], orca: ["orca"] }],
+    [t("Optional", "اختياري"), { telegram: ["telegram"], mcp: ["mcp"], wsl2: ["wsl2"], ...(ORCA.works === "no" ? {} : { orca: ["orca"] }) }],
   ];
   const rows = new Map(), fixing = { directory_bad: 1, identity_bad: 1, transcript_bad: 1 };
   const tag = pill(t("Checking…", "جارٍ الفحص…"), "plain");

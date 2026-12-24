@@ -702,6 +702,8 @@ fn check(s: &State, b: &Board, peer: &str) -> Result<()> {
     Ok(())
 }
 mod planning;
+#[cfg(windows)]
+pub(super) mod boards;
 pub(super) fn retention(s: &State, id: &str) -> Result<usize> {
     Ok(planning::options(s, id)?.keep)
 }

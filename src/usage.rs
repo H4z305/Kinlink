@@ -42,7 +42,7 @@ fn behind_npm(dir: &Path) -> Option<PathBuf> {
     vendors.extend(inside(package.join("node_modules/@openai")).into_iter().map(|p| p.join("vendor")));
     vendors.into_iter().flat_map(inside).flat_map(|t| [t.join("bin/codex.exe"), t.join("codex/codex.exe")]).find(|p| p.is_file())
 }
-fn codex_program() -> Option<PathBuf> {
+pub(super) fn codex_program() -> Option<PathBuf> {
     let dirs = places(&[
         ("APPDATA", "npm"),
         ("LOCALAPPDATA", "Programs/OpenAI/Codex/bin"),
@@ -56,9 +56,21 @@ fn codex_program() -> Option<PathBuf> {
         .find_map(|d| Some(d.join("codex.exe")).filter(|p| p.is_file()).or_else(|| behind_npm(d)))
         .or_else(|| dirs.iter().map(|d| d.join("codex.cmd")).find(|p| p.is_file()))
 }
-fn claude_program() -> Option<PathBuf> {
+pub(super) fn claude_program() -> Option<PathBuf> {
     let dirs = places(&[("USERPROFILE", ".local/bin"), ("APPDATA", "npm"), ("LOCALAPPDATA", "Microsoft/WinGet/Links")]);
     dirs.iter().flat_map(|d| [d.join("claude.exe"), d.join("claude.cmd")]).find(|p| p.is_file())
+}
+#[cfg(windows)]
+pub(super) fn orca_program() -> Option<PathBuf> {
+    places(&[("LOCALAPPDATA", "Programs/orca/resources/bin")]).iter().map(|d| d.join("orca.exe")).find(|p| p.is_file())
+}
+#[cfg(windows)]
+/// Reads Codex's allowance again when the last look is more than 10 minutes old. For a step that is about to start.
+pub(super) fn renew(home: &Path) {
+    let last = fs::read(home.join("usage-codex.json")).ok().and_then(|b| outside::json::<Value>(&b).ok());
+    if last.and_then(|v| now().checked_sub(v["observed_at"].as_u64()?)).is_none_or(|age| age > 600) {
+        ask_codex(home, codex_program(), LIMIT);
+    }
 }
 /// What came of asking Codex. Each word has one sentence on the page.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

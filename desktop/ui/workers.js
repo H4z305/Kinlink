@@ -40,7 +40,6 @@ const NAMES = {
   gemini: "Gemini",
   aider: "Aider",
   opencode: "OpenCode",
-  orca: "Orca",
 };
 const baseName = (p) =>
   String(p ?? "")
@@ -55,7 +54,6 @@ const KIND = {
   ACP: ["ACP", "ACP"],
   Claude: ["Native", "مباشر"],
   PTY: ["Terminal", "طرفية"],
-  Orca: ["Orca", "Orca"],
 };
 const KIND_LONG = {
   ACP: ["Through its ACP adapter", "عبر محوّل ACP"],
@@ -83,7 +81,6 @@ const STATES = {
   finished: ["Finished", "اكتمل", ""],
   stopped: ["Stopped", "أُوقف", ""],
   failed: ["Failed", "تعذّر", "bad"],
-  dispatched: ["Sent to Orca", "أُرسل إلى Orca", ""],
 };
 const phase = (w) =>
   w.status === "running" ? (w.pending ? "waiting" : "running") : w.status;
@@ -419,7 +416,7 @@ function transcript(w) {
     nodes.push(
       message(
         true,
-        kind === "Orca" ? exactBlock(w.prompt, "wk-spec") : el("span", text(w.prompt)),
+        el("span", text(w.prompt)),
         w.started,
         t("You", "أنت"),
         w.image ? [" · ", t("1 image attached", "صورة مرفقة")] : null,
@@ -437,8 +434,7 @@ function transcript(w) {
         const n = cls(el("pre", cleanTerminal(e.text)), "wk-console");
         n.dir = "ltr";
         nodes.push(n);
-      } else if (kind === "Orca") nodes.push(message(false, exactBlock(e.text, "wk-spec"), e.at, "Orca"));
-      else nodes.push(message(false, prose(e.text), e.at, name));
+      } else nodes.push(message(false, prose(e.text), e.at, name));
     } else if (e.image) nodes.push(figure(e.image, e.at, name));
     else if (e.unasked)
       nodes.push(
@@ -478,10 +474,6 @@ function transcript(w) {
     failed: [
       `Ended with an error${x ? " at " + x : ""}. Nothing was retried.`,
       `انتهى بخطأ${x ? " الساعة " + x : ""}، ولم تُعَد المحاولة.`,
-    ],
-    dispatched: [
-      `Sent to Orca${x ? " at " + x : ""}. Orca runs it from here.`,
-      `أُرسل إلى Orca${x ? " الساعة " + x : ""}، ويتولى Orca تشغيله من هنا.`,
     ],
   }[w.status];
   if (END) nodes.push(quiet(t(...END)));
@@ -818,7 +810,7 @@ function sideList(all, open, choose) {
   ];
 }
 
-/* Quota advice, shared with the Majlis Orca dispatch */
+/* Quota advice */
 function adviceView(q) {
   const a = q.advice,
     [aen, aar, tone] = ACTIONS[a.action] || [a.action, a.action, ""];
@@ -845,62 +837,17 @@ async function workerAdvice() {
   const q = await rpc("quota");
   return { a: q.advice, node: adviceView(q) };
 }
-function orcaChoice(st) {
-  const box = el("div");
-  box.append(
-    button(t("Review Orca dispatch", "مراجعة الإرسال إلى Orca"), async () => {
-      const token = st.token,
-        nonce = MJ.live.grant.nonce;
-      const path = await work("orca");
-      if (!path) {
-        box.replaceChildren(help(t("Orca executable not found.", "لم يُعثر على ملف تشغيل Orca.")));
-        return;
-      }
-      const { node, a } = await workerAdvice(),
-        reviewedAt = Date.now(),
-        dir = field(t("Local repository", "المستودع المحلي"), { dir: "ltr" }),
-        model = field(t("Codex model", "نموذج Codex"), { dir: "ltr" }),
-        effort = select(
-          t("Effort", "الجهد"),
-          ["low", "medium", "high", "xhigh"].map((k) => [k, k, k]),
-          a.effort,
-        );
-      model.i.value = a.model.startsWith("gpt-") ? a.model : "gpt-6.2-sol";
-      box.replaceChildren(
-        node,
-        exactCode(path),
-        hint(
-          t(
-            "This sends the reviewed step to a local Orca child worktree outside the offline sandbox. Its tools may use your account and network.",
-            "تُرسل الخطوة المعروضة إلى شجرة عمل محلية منفصلة في Orca خارج البيئة المعزولة. قد تستخدم أدواتها حسابك والشبكة.",
-          ),
-        ),
-        dir.n,
-        row(model.n, effort.n),
-        primary(t("Run approved spec with Orca", "تشغيل الخطة المعتمدة عبر Orca"), async () => {
-          if (Date.now() - reviewedAt > 60000) {
-            drawSteps();
-            say(t("Review the current quota again.", "راجع الحصة الحالية مجددًا."));
-            return;
-          }
-          await checkSpec(st);
-          await rpc(
-            "sandbox",
-            "joint",
-            nonce,
-            "orca",
-            token,
-            JSON.stringify([dir.value, model.value, effort.value, path]),
-          );
-          MJ.records.decisions.push(t("Approved Orca dispatch", "تم اعتماد الإرسال إلى Orca"));
-          st.state = "ready";
-          delete st.token;
-          await show(WORKERS_PAGE);
-        }),
-      );
-    }),
-  );
-  return box;
+/// The approved step moves to a board, once and word for word. There the owner picks agent and place, and approves again.
+function orcaStep(st) {
+  return button(t("Put this step on a board", "نقل هذه الخطوة إلى لوحة"), async () => {
+    await checkSpec(st);
+    const b = await rpc("sandbox", "joint", MJ.live.grant.nonce, "orca", st.token);
+    MJ.records.decisions.push(t("Moved a step to a board", "نُقلت خطوة إلى لوحة"));
+    st.state = "ready";
+    delete st.token;
+    boardId = b.id;
+    await show(BOARDS_PAGE);
+  }, "", null, "boards");
 }
 
 /* New worker */

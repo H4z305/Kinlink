@@ -56,8 +56,8 @@ fn hardening_b1_there_is_one_way_to_read_json() {
             let p = e.unwrap().path();
             let name = p.file_name().unwrap().to_string_lossy().into_owned();
             if p.is_dir() {
-                // The hostile peer is a test program and never part of a release.
-                if name != "kl-rogue" { walk(&p, found) }
+                // The hostile peer and the stand-in for Orca are test programs and never part of a release.
+                if !matches!(name.as_str(), "kl-rogue" | "fake-orca") { walk(&p, found) }
             } else if name.ends_with(".rs") && !name.contains("test") && !matches!(name.as_str(), "outside.rs" | "hardening.rs") {
                 let text = std::fs::read_to_string(&p).unwrap();
                 for bad in ["serde_json::from_slice", "serde_json::from_str", "serde_json::from_reader", "serde_json::Deserializer", ".json().await", ".json::<"] {

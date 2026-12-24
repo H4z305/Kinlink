@@ -198,7 +198,8 @@ impl Store {
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS project_refused(id TEXT PRIMARY KEY,peer TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS records_peer ON records(peer) WHERE peer IS NOT NULL;
-        CREATE TABLE IF NOT EXISTS pauses(peer TEXT PRIMARY KEY,pending INTEGER NOT NULL);",
+        CREATE TABLE IF NOT EXISTS pauses(peer TEXT PRIMARY KEY,pending INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS boards(id TEXT PRIMARY KEY,body BLOB NOT NULL);",
         )?;
         Ok(Self {
             db,

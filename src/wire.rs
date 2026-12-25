@@ -10,6 +10,9 @@ const ALPN: &[u8] = b"kinlink/1";
 const NEWER: &[u8] = b"kinlink/1.1";
 /// The same again, from 0.8.0 on: an answer about standing may say what the friend works with. Nobody older is sent that.
 const LATEST: &[u8] = b"kinlink/1.2";
+/// From 0.9.0 on, and for one thing only: the holder of an open invite brings the response and takes the receipt. See
+/// `knock.rs`. Nothing else is spoken on such a connection.
+pub(crate) const PAIR: &[u8] = b"kinlink-pair/1";
 /// How far apart the clocks of two paired PCs may be. Windows sets a home PC's clock about once a week, and some never.
 /// The time in a message only ends its life: the pinned keys of the connection say who sent it, and `State::heard`
 /// remembers its ID for as long as it could still pass.
@@ -42,7 +45,7 @@ pub async fn bind(config: &Config, key: SecretKey, n0: bool) -> Result<Endpoint>
     let relay = mode(config, n0)?;
     let mut b = Endpoint::builder(presets::Minimal)
         .secret_key(key)
-        .alpns(vec![LATEST.to_vec(), NEWER.to_vec(), ALPN.to_vec()])
+        .alpns(vec![LATEST.to_vec(), NEWER.to_vec(), ALPN.to_vec(), PAIR.to_vec()])
         .clear_ip_transports()
         .clear_address_lookup()
         .max_tls_tickets(0);
@@ -269,18 +272,22 @@ impl State {
     /// Address for dialing a paired peer: the relay URLs, its local network addresses, or its loopback port.
     /// On the public relays every one is listed, because the friend listens on whichever is nearest to them.
     pub(crate) fn addr_of(&self, id: &str) -> Result<EndpointAddr> {
-        let mut addr = EndpointAddr::new(id.parse()?);
         let peer = &self.peers[id];
+        self.address(id, peer.via.as_ref(), peer.port, peer.practice)
+    }
+    /// The same for someone who isn't a friend yet: the inviter named by a code.
+    pub(crate) fn address(&self, id: &str, via: Option<&reach::Via>, port: u16, practice: bool) -> Result<EndpointAddr> {
+        let mut addr = EndpointAddr::new(id.parse()?);
         let relay = mode(&self.config, true)?;
-        if self.config.relay == "lan" && !peer.practice {
-            if let Some(reach::Via::Lan(ips)) = &peer.via {
+        if self.config.relay == "lan" && !practice {
+            if let Some(reach::Via::Lan(ips)) = via {
                 for ip in ips {
-                    addr = addr.with_ip_addr(SocketAddr::from((*ip, peer.port)))
+                    addr = addr.with_ip_addr(SocketAddr::from((*ip, port)))
                 }
             }
             ensure!(addr.ip_addrs().next().is_some(), Reason::DifferentConnection);
-        } else if peer.practice || matches!(relay, RelayMode::Disabled) {
-            addr = addr.with_ip_addr(SocketAddr::from(([127, 0, 0, 1], peer.port)))
+        } else if practice || matches!(relay, RelayMode::Disabled) {
+            addr = addr.with_ip_addr(SocketAddr::from(([127, 0, 0, 1], port)))
         } else {
             for url in relay.relay_map().urls::<Vec<_>>() {
                 addr = addr.with_relay_url(url)

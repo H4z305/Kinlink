@@ -16,6 +16,12 @@ pub enum Reason {
     Unpaired,
     FriendOutdated,
     Timeout,
+    /// The invite comes from someone who is a friend here already.
+    AlreadyFriends,
+    /// The invite comes from a PC that the owner unpaired.
+    Blocked,
+    /// The code is damaged, too old, or not from a friend.
+    BadCode,
     Unknown,
 }
 use Reason::*;
@@ -34,6 +40,9 @@ impl Reason {
             Unpaired => "unpaired",
             FriendOutdated => "friend_outdated",
             Timeout => "timeout",
+            AlreadyFriends => "already_friends",
+            Blocked => "blocked",
+            BadCode => "bad_code",
             Unknown => "unknown",
         }
     }

@@ -109,7 +109,13 @@ impl State {
     }
 }
 async fn ask(ep: &Endpoint, s: &Shared, id: &str) -> Result<Value> {
-    wire::dial(ep, s, &["standing".into(), id.into()]).await
+    let said = wire::dial(ep, s, &["standing".into(), id.into()]).await;
+    // The first contact with an older friend: they can't be asked that, but a pairing counts only once they answered.
+    let first = !s.lock().unwrap().peers.get(id).is_some_and(|p| p.social.met());
+    if first && said.as_ref().is_err_and(|e| reason::of(e) == Reason::FriendOutdated) {
+        wire::dial(ep, s, &["capabilities".into(), id.into()]).await?;
+    }
+    said
 }
 /// Waits a little for this PC's relay, which may just be connecting. True where there is no relay in the choice.
 pub(super) async fn relay_ready(ep: &Endpoint, s: &Shared) -> bool {
@@ -132,7 +138,7 @@ pub(super) async fn window(ep: &Endpoint, s: &Shared, a: &[String]) -> Result<Va
     };
     let view = |s: &Shared| {
         let st = s.lock().unwrap();
-        json!({"online":st.online(&id),"look":st.looks.get(&id).map(Look::view)})
+        json!({"online":st.online(&id),"met":st.peers[&id].social.met(),"look":st.looks.get(&id).map(Look::view)})
     };
     match a[0].as_str() {
         // The answer is what counts here, also when there is none.

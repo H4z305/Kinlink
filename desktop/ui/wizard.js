@@ -378,6 +378,8 @@ function wizNav(s) {
       )
     : null;
   if (next) next.dataset.k = "wiz-next";
+  // The words on the button say what this choice does.
+  s.label?.((words) => next.lastChild.replaceWith(el("span", words)), () => next.click());
   if (next && s.nextDisabled) next.disabled = true;
   return [err, cls(el("div", back, s.extra || null, next), "wiz-nav")];
 }
@@ -449,8 +451,6 @@ WZ.welcome = async () => {
       next: wizNext,
     };
   const reach = reachChoice(profile.defaultRelay);
-  const mark = cls(el("span"), "mark lg");
-  mark.setAttribute("aria-hidden", "true");
   return {
     title: t("Welcome to Kinlink", "أهلًا بك في Kinlink"),
     lede: t(
@@ -458,29 +458,13 @@ WZ.welcome = async () => {
       "يربط Kinlink فريقك الذكي بمن تثق بهم. تبقى مفاتيحك على هذا الجهاز، ولا يُشارَك شيء حتى تقرر مشاركته.",
     ),
     body: [
-      card(
-        null,
-        { tone: "hero" },
-        mark,
-        el("h2", t("Here's how setup goes", "هكذا يسير الإعداد")),
-        steps(
-          [el("b", t("Create this PC's identity", "أنشئ هوية هذا الجهاز"))],
-          [t("Tell Kinlink about your AI tools and how you work", "عرّف Kinlink بأدواتك الذكية وطريقة عملك")],
-          [
-            t(
-              "Review a workspace plan. Nothing is written until you confirm",
-              "راجع خطة مساحة العمل، ولن يُكتب شيء حتى تؤكد",
-            ),
-          ],
-        ),
-        help(
-          t(
-            "You can stop at any step and pick up later from Get started.",
-            "يمكنك التوقف عند أي خطوة والمتابعة لاحقًا من صفحة البدء.",
-          ),
+      reach.n,
+      help(
+        t(
+          "After this, Kinlink can look at your AI tools and plan a workspace with you. You can stop at any step and go on later.",
+          "بعد هذا يستطيع Kinlink التعرف على أدواتك الذكية وتخطيط مساحة عمل معك. يمكنك التوقف عند أي خطوة والمتابعة لاحقًا.",
         ),
       ),
-      reach.n,
     ],
     back: false,
     next: async () => {
@@ -497,17 +481,26 @@ WZ.welcome = async () => {
       if (next) {
         wiz.status = "skipped";
         await saveWizard();
-        joining = next === "join";
         if (next === "make") mk.phase = "offer";
         scrollTo(0, 0);
-        return show(1);
+        const failed = (e, err) => {
+          fail(err, e);
+          throw Object.assign(new Error("next"), { shown: true });
+        };
+        if (next === "join") {
+          joining = true;
+          return redeemCode(reach.invite()).catch(async (e) => (await show(1), failed(e, E.redeem)));
+        }
+        if (relay) say(relay, true);
+        return next === "invite" ? createInvite(false).catch(async (e) => (await show(1), failed(e, E.invite))) : show(1);
       }
       await saveWizard();
       scrollTo(0, 0);
       await show(0);
       if (relay) say(t([relay, " Your relay isn't ready yet: try again in Settings, Connection."], [relay, " خادمك غير جاهز بعد، فحاول مجددًا من الإعدادات، الاتصال."]), true);
     },
-    nextLabel: t("Create identity", "إنشاء الهوية"),
+    nextLabel: reach.label(),
+    label: reach.watch,
   };
 };
 WZ.experience = async () => {
@@ -1607,9 +1600,10 @@ WZ.done = async () => {
         ),
         actions(button(t("Pair with a friend", "اقترن بصديق"), () => show(1), "", E.page, "pairing")),
       ),
+      bringCard(),
     ],
-    nextLabel: t("Go to Workspace", "انتقل إلى مساحة العمل"),
-    next: () => show(7),
+    nextLabel: t("Go to Home", "انتقل إلى الرئيسية"),
+    next: () => show(HOME_PAGE),
   };
 };
 

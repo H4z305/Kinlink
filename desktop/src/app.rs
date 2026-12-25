@@ -458,6 +458,10 @@ async fn execute(p: &Profile, args: Vec<String>) -> Result<Value> {
         | ["relay", "disabled" | "lan"]
         | ["relay", "private" | "later", _]
         | ["via" | "join", _]
+        | ["pairing" | "knock"]
+        | ["switch", "note"]
+        | ["switch", "read" | "last" | "use" | "follow", _]
+        | ["switch", "lost", ..]
         | ["relay", "n0", "opt-in"]
         | ["telegram", "remove" | "relink"]
         | ["telegram", "handled", _]
@@ -659,6 +663,22 @@ async fn answer(
         let front = window.is_focused().unwrap_or(false) || cfg!(feature = "ui-test") && std::env::var_os("KINLINK_TEST_FRONT").is_some();
         if window.label() != "main" || !front { return Err(NO); }
         return kinlink_core::board::window(&profile.home, &args[1..]).await.map_err(word);
+    }
+    if args.first().is_some_and(|s| s == "things") {
+        let front = window.is_focused().unwrap_or(false) || cfg!(feature = "ui-test") && std::env::var_os("KINLINK_TEST_FRONT").is_some();
+        if window.label() != "main" || !front { return Err(NO); }
+        // The owner picks a folder in Windows' own dialog. A path typed by the page is never taken for that.
+        if args == ["things", "pick"] || args.len() == 3 && args[1] == "get" {
+            let hwnd = window.hwnd().map_err(|_| NO)?.0 as isize;
+            let picked = tokio::task::spawn_blocking(move || native::pick_folder(hwnd)).await.map_err(|_| NO)?.map_err(word)?;
+            if args.len() == 2 || picked.is_null() { return Ok(picked); }
+            args.push(picked.as_str().ok_or(NO)?.into());
+        }
+        if args.len() == 3 && args[1] == "open" {
+            let dir = kinlink_core::things::folder(&profile.home, &args[2]).map_err(word)?;
+            return Ok(json!(open(dir.to_str().ok_or(NO)?)));
+        }
+        return kinlink_core::things::window(&profile.home, &args[1..]).await.map_err(word);
     }
     if args.first().is_some_and(|s| s == "project") {
         if window.label() != "main" || !window.is_focused().unwrap_or(false) { return Err(NO); }

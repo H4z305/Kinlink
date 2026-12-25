@@ -99,7 +99,7 @@ pub(super) struct Started {
 pub(super) struct Cli(PathBuf);
 /// The program and nothing else: no profile of the shell, and none of Orca's own variables, so that a pairing code or
 /// another Orca in the environment never decides where a command goes.
-pub(super) fn plain(exe: &Path) -> Command {
+pub(crate) fn plain(exe: &Path) -> Command {
     let mut c = Command::new(exe);
     c.creation_flags(0x0800_0000).env_clear();
     for k in ["PATH", "SystemRoot", "SystemDrive", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOME", "HOMEDRIVE", "HOMEPATH", "ProgramData", "ProgramFiles", "ComSpec", "PATHEXT"] {
@@ -108,6 +108,52 @@ pub(super) fn plain(exe: &Path) -> Command {
         }
     }
     c
+}
+/// For other programs than Orca. True when it said it worked.
+pub(crate) fn run_child(c: Command, limit: Duration) -> Option<bool> {
+    run(c, None, limit).ok().map(|(ok, _)| ok)
+}
+/// Every folder Orca knows on this PC, by name and path. Nothing else of its answer is kept: not what agents were asked or
+/// said, and no pairing code. The word says why there is no answer.
+pub(crate) fn orca_folders() -> Result<Vec<(String, String)>, &'static str> {
+    let cli = Cli::find().map_err(|f| f.word())?;
+    let mut out: Vec<(String, String)> = vec![];
+    let v = cli.ask(&["repo", "list", "--environment", "local"], QUICK).map_err(|f| f.word())?;
+    for r in v["repos"].as_array().into_iter().flatten().take(500) {
+        out.push((text(&r["displayName"], 80), r["path"].as_str().unwrap_or_default().into()));
+    }
+    out.extend(cli.places().map_err(|f| f.word())?.into_iter().map(|p| (p.name, p.path)));
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|(_, p)| p.len() <= 500 && !p.starts_with(r"\\") && Path::new(p).is_absolute() && seen.insert(p.replace('/', "\\").to_lowercase()));
+    // Orca writes paths with either slash.
+    Ok(out.into_iter().map(|(n, p)| (n, p.replace('/', "\\"))).collect())
+}
+fn same(a: &str, b: &str) -> bool {
+    a.replace('/', "\\").trim_end_matches('\\').to_lowercase() == b.replace('/', "\\").trim_end_matches('\\').to_lowercase()
+}
+/// Brings the workspace of this folder up in Orca. A word says why that didn't work: a folder workspace can only be opened
+/// from Orca's own sidebar.
+pub(crate) fn open_in_orca(path: &str) -> &'static str {
+    let go = || -> Said<&'static str> {
+        let cli = Cli::find()?;
+        let places = cli.places()?;
+        let Some(p) = places.iter().find(|p| same(&p.path, path)) else { return Ok("unknown") };
+        if p.id.starts_with("folder:") {
+            return Ok("sidebar");
+        }
+        cli.ask(&["worktree", "activate", "--environment", "local", "--worktree", &selector(p)], QUICK)?;
+        Ok("open")
+    };
+    go().unwrap_or_else(|f| f.word())
+}
+/// Tells Orca about a folder, on the owner's click.
+pub(crate) fn add_to_orca(path: &str) -> &'static str {
+    let go = || -> Said<&'static str> {
+        let kind = if Path::new(path).join(".git").exists() { "git" } else { "folder" };
+        Cli::find()?.ask(&["repo", "add", "--environment", "local", "--path", path, "--kind", kind], QUICK)?;
+        Ok("added")
+    };
+    go().unwrap_or_else(|f| f.word())
 }
 /// Runs it to its end, or ends it. Gives the exit code and what it printed.
 pub(super) fn run(mut c: Command, input: Option<&[u8]>, limit: Duration) -> Said<(bool, Vec<u8>)> {

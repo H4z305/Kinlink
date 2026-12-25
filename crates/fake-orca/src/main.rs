@@ -94,6 +94,19 @@ fn orca(dir: &std::path::Path, mode: &str, a: &Args, spec: Option<String>, s: &m
                 "codex" => json!([{"id":"gpt-6.2-sol","label":"GPT-6.2 Sol","isDefault":true,"efforts":[{"value":"medium"},{"value":"high"},{"value":"ludicrous"}]}]),
                 _ => json!([]) }}))
         }
+        ["repo", "list"] => {
+            a.only(&["--environment"], 2);
+            let path = dir.to_string_lossy().replace('\\', "/");
+            Ok(json!({"repos":[{"id":"1","displayName":"Garden","path":path,"kind":"git"},{"id":"2","displayName":"far","path":"/srv/x"},{"id":"3","displayName":"net","path":"\\\\server\\x"}]}))
+        }
+        ["repo", "add"] => {
+            a.only(&["--environment", "--path", "--kind"], 2);
+            Ok(json!({"repo":{"path":a.need("--path")}}))
+        }
+        ["worktree", "activate"] => {
+            a.only(&["--environment", "--worktree"], 2);
+            Ok(json!({}))
+        }
         ["worktree", "ps"] => {
             a.only(&["--environment"], 2);
             let path = dir.to_string_lossy().replace('\\', "/");

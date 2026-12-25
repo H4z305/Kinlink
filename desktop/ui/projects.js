@@ -603,6 +603,12 @@ async function projectList(root, list, open, labels) {
     }),
     days = field(t("Ask about a quiet task after (days)", "اسأل عن المهمة الساكنة بعد (أيام)"), { type: "number", dir: "ltr" });
   Object.assign(days.i, { value: "3", min: 1, max: 90 });
+  // Started from "My projects". The owner still reads and sends it.
+  if (projectWants) {
+    goal.i.value = projectWants.goal;
+    repo.i.value = projectWants.repo;
+    projectWants = null;
+  }
   const form = [
     goal.n,
     cls(el("div", peer.n, repo.n, days.n), "grid2"),

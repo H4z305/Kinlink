@@ -4,7 +4,7 @@ A direction, not a promise. There are no dates.
 
 **Next**
 
-- Fix what people report about 0.8: boards, pairing between two homes, wording, first-run problems.
+- Fix what people report about 0.9: connecting two homes, the list of projects, boards, wording, first-run problems.
 - Code signing for the installer, so that Windows stops warning.
 - Find friends on the same network again after both addresses change.
 

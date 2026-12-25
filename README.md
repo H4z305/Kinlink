@@ -2,11 +2,11 @@
 
 **Link your AI team with the people you trust.** Kinlink is a Windows app that connects your PC with a friend's. You share what your AI tools can do, ask each other for help and plan projects together. What you write or publish leaves your PC only when you say so. A few things are answered without a click, such as whether you are available: [the list is short](#privacy-and-what-a-relay-can-see).
 
-**There is no Kinlink server, no account and no company in the middle.** Two PCs connect through a small relay that you or your friend runs, or straight across the same network. If neither of you can run a relay, you may choose free public ones instead. What Kinlink contacts, and when, is [listed below](#what-kinlink-contacts-and-when).
+**There is no Kinlink server, no account and no company in the middle.** Two PCs connect through a small relay that you or your friend runs, or straight across the same network. Or you choose the free public relays, which need no setup. What Kinlink contacts, and when, is [listed below](#what-kinlink-contacts-and-when).
 
 [العربية](#العربية) · [Install](#install) · [First steps](#first-steps) · [Privacy](#privacy-and-what-a-relay-can-see) · [Limits](#honest-limits)
 
-![Setup asks how friends should reach your PC](docs/screenshots/setup.png)
+![Setup asks one question: connect with a friend?](docs/screenshots/setup.png)
 
 ## Who it is for
 
@@ -16,7 +16,8 @@ It is not a chat app, a remote desktop, or a way to use someone else's AI subscr
 
 ## What you can do
 
-- **Pair** with a friend by swapping one-time codes and comparing 10 digits aloud.
+- **Connect** with a friend: one of you sends an invite, the other pastes it, and you compare 10 digits aloud.
+- **Bring in what you already have.** Kinlink lists the projects and skills on your PC. The list stays there until you share a single item.
 - **Share a shelf**: short descriptions, tips, skills and pictures. You choose who sees each item.
 - **Ask your circle** one question across your friends' shelves. You see the exact words before they go.
 - **Plan together** in a majlis, a timed session that both of you sign, and keep shared **projects** with one owner for each task. A project a friend starts waits until you accept it.
@@ -24,6 +25,8 @@ It is not a chat app, a remote desktop, or a way to use someone else's AI subscr
 - **Approve from your phone** through your own Telegram bot, if you want to. [Think about who can unlock it](SECURITY.md#what-it-does-not-protect).
 - **Connect your AI tools** through a local MCP server. They can search and draft. Only you can send. Of a friend's answer they get the numbers in the list, not the words.
 - **Review before you trust**: a friend's skill lands in quarantine, with risky lines flagged.
+
+![Home: what waits for you, what is running, your projects and your friends](docs/screenshots/home.png)
 
 | | |
 |---|---|
@@ -34,11 +37,11 @@ It is not a chat app, a remote desktop, or a way to use someone else's AI subscr
 
 You need Windows 10 or 11 (64-bit). The installer needs no administrator rights.
 
-1. Download `Kinlink-0.8.0-setup.exe` and `SHA256SUMS.txt` from the [latest release](https://github.com/H4z305/Kinlink/releases/latest).
+1. Download `Kinlink-0.9.0-setup.exe` and `SHA256SUMS.txt` from the [latest release](https://github.com/H4z305/Kinlink/releases/latest).
 2. Check the download. In PowerShell:
 
    ```powershell
-   (Get-FileHash "$HOME\Downloads\Kinlink-0.8.0-setup.exe" -Algorithm SHA256).Hash
+   (Get-FileHash "$HOME\Downloads\Kinlink-0.9.0-setup.exe" -Algorithm SHA256).Hash
    ```
 
    The result must equal the line in `SHA256SUMS.txt`. Capital and small letters don't matter.
@@ -48,26 +51,28 @@ To remove Kinlink, use **Settings > Apps** in Windows. Your profile stays in `%A
 
 ## First steps
 
-1. **Choose how friends reach you.** Kinlink picks nothing for you and contacts nothing before you choose. You and your friend need the same choice.
+1. **Answer one question: connect with a friend?** Choose *I'll invite*, *I have an invite* or *Not now*. Kinlink contacts nothing before you press a button.
+   - *I'll invite*: one button takes the free public relays and copies an invite. Send it privately.
+   - *I have an invite*: paste it. Kinlink shows how your friend connects, and one button connects you the same way.
+
+   Under *Other ways*:
 
    | Choice | Good for | What to know |
    |---|---|---|
-   | **Own relay** (recommended) | Two different homes | One of you hosts it on a free Cloudflare account. Kinlink can [make it for you](docs/cloudflare-relay.md): you paste one token. **Experimental:** tested with a stand-in, not yet with the real Cloudflare. If it stops, nothing of yours is lost; you can set up a relay by hand or use the same Wi-Fi. [By hand](docs/cloudflare-relay.md#by-hand) needs a terminal. The other chooses **A friend invites me** and types nothing: the invite brings the address, and you approve it once. |
-   | Free public relays | If neither of you can host one | Nothing to set up. Run by n0, the makers of iroh, the networking library Kinlink uses. |
+   | Free public relays (the usual choice) | Two different homes | Nothing to set up. Run by n0, the makers of iroh, the networking library Kinlink uses. |
+   | Own relay | Two homes, without another company's relay | One of you hosts it on a free Cloudflare account. Kinlink can [make it for you](docs/cloudflare-relay.md): you paste one token. **Experimental:** tested with a stand-in, not yet with the real Cloudflare. If it stops, nothing of yours is lost; you can set up a relay by hand or use the same Wi-Fi. [By hand](docs/cloudflare-relay.md#by-hand) needs a terminal. The invite brings the address to your friend. |
    | Same network only | Two PCs in one home or office | No relay. Windows may ask to allow Kinlink: choose private networks. |
 
    Whoever runs a relay can see [some connection details](#privacy-and-what-a-relay-can-see), never your messages.
 
-2. **Create this PC's identity.** The key stays on your PC, encrypted for your Windows account.
-3. **Take the tour.** Kinlink starts a *practice friend*, a second copy that runs only on your PC, and walks you through pairing, searching and quarantine. You can even send wrong digits and watch it refuse. It is removed when you finish.
+2. **Call each other and compare the 10 digits aloud.** They appear on both PCs. If one digit differs, press Reject. If both of you press Accept, Kinlink sends a message each way and says that you are connected. Until then it says who still has to press what.
+3. **Or take the tour first.** Kinlink starts a *practice friend*, a second copy that runs only on your PC, and walks you through pairing, searching and quarantine. You can even send wrong digits and watch it refuse. It is removed when you finish.
 
    ![Comparing digits with the practice friend](docs/screenshots/tour.png)
 
-4. **Pair with your friend.** One of you opens **Pairing** and creates an invite. Send it privately. Your friend pastes it and sends back a response, and you send a receipt. Kinlink copies each code for you and goes on when you paste one. Then **call each other and compare the 10 digits aloud**. If one digit differs, press Reject.
-5. **If you host the relay, press Allow this friend on my relay.** One click, after the digits matched.
-6. **Press Check availability** on your friend's card. If you chose differently, Kinlink says so and offers to switch.
+4. **If something stands between you,** the friend's card has *Fix connection*. It finds the cause and offers the button. If one of you changes the connection later, Kinlink names the friends who can't follow and gives you a message for them.
 
-Your friend starts as a *stranger* who sees almost nothing. Raise that in **Friends** when you want to.
+Your friend starts as a *stranger* who sees almost nothing. Kinlink asks you at the end what they may do, and you can change it in **Friends**.
 
 ## Privacy, and what a relay can see
 
@@ -157,13 +162,13 @@ Licence: [Apache License 2.0](LICENSE), with [NOTICE](NOTICE). It does not cover
 
 تحتاج إلى Windows 10 أو 11 بمعمارية 64 بت. لا يحتاج المثبّت إلى صلاحيات المسؤول.
 
-1. نزّل `Kinlink-0.8.0-setup.exe` و`SHA256SUMS.txt` من [أحدث إصدار](https://github.com/H4z305/Kinlink/releases/latest).
+1. نزّل `Kinlink-0.9.0-setup.exe` و`SHA256SUMS.txt` من [أحدث إصدار](https://github.com/H4z305/Kinlink/releases/latest).
 2. تحقّق من الملف في PowerShell، ويجب أن تطابق النتيجة السطر الموجود في `SHA256SUMS.txt`:
 
 <div dir="ltr">
 
 ```powershell
-(Get-FileHash "$HOME\Downloads\Kinlink-0.8.0-setup.exe" -Algorithm SHA256).Hash
+(Get-FileHash "$HOME\Downloads\Kinlink-0.9.0-setup.exe" -Algorithm SHA256).Hash
 ```
 
 </div>
@@ -174,20 +179,18 @@ Licence: [Apache License 2.0](LICENSE), with [NOTICE](NOTICE). It does not cover
 
 ### الخطوات الأولى
 
-1. **اختر كيف يصل إليك أصدقاؤك.** لا يختار Kinlink عنك ولا يتصل بأي جهة قبل اختيارك. تحتاج أنت وصديقك إلى الاختيار نفسه.
-   - **خادم وسيط خاص (موصى به)**: يستضيفه أحدكما في حساب مجاني لدى Cloudflare. ويستطيع Kinlink أن [ينشئه لك](docs/cloudflare-relay.ar.md): تلصق رمزًا واحدًا. **تجريبي:** اختُبر مع بديل يحاكي Cloudflare، ولم يُختبر بعد مع Cloudflare نفسها. إن توقف فلن تفقد شيئًا مما لديك، ويمكنك إعداد خادم يدويًا أو استخدام شبكة Wi-Fi نفسها. تحتاج [الطريقة اليدوية](docs/cloudflare-relay.ar.md#الإعداد-اليدوي) إلى سطر الأوامر. أما الآخر فيختار **صديق يدعوني** ولا يكتب شيئًا، فالدعوة تحمل العنوان ويوافق عليه مرة واحدة.
-   - **الخوادم الوسيطة العامة المجانية**: إن لم يستطع أي منكما استضافة خادم. تشغّلها n0، الشركة التي طوّرت مكتبة iroh.
-   - **الشبكة نفسها فقط**: لجهازين في منزل أو مكتب واحد، دون خادم وسيط. إن سألك Windows فاسمح لـ Kinlink على الشبكات الخاصة.
+1. **أجب عن سؤال واحد: تريد الاتصال بصديق؟** اختر «سأدعو صديقًا» أو «وصلتني دعوة» أو «ليس الآن». لا يتصل Kinlink بأي جهة قبل أن تضغط زرًا.
+   - **سأدعو صديقًا**: زر واحد يستخدم الخوادم الوسيطة العامة المجانية وينسخ الدعوة. أرسلها بشكل خاص. تشغّل هذه الخوادم n0، الشركة التي طوّرت مكتبة iroh.
+   - **وصلتني دعوة**: الصقها، فيعرض لك Kinlink طريقة اتصال صديقك، وزر واحد يصلك بالطريقة نفسها.
+   - وتحت **طرق أخرى**: خادم وسيط خاص يستضيفه أحدكما في حساب مجاني لدى Cloudflare، ويستطيع Kinlink أن [ينشئه لك](docs/cloudflare-relay.ar.md) (**تجريبي:** لم يُختبر بعد مع Cloudflare نفسها، ولـ[الطريقة اليدوية](docs/cloudflare-relay.ar.md#الإعداد-اليدوي) سطر الأوامر)، أو الشبكة نفسها فقط لجهازين في مكان واحد دون خادم وسيط.
 
-   ![اختيار طريقة الاتصال عند الإعداد](docs/screenshots/lan-ar.png)
+   ![سؤال الإعداد: تريد الاتصال بصديق؟](docs/screenshots/lan-ar.png)
 
-2. **أنشئ هوية جهازك.** يبقى المفتاح على جهازك مشفّرًا لحسابك في Windows.
-3. **خذ الجولة.** يشغّل Kinlink *صديقًا تجريبيًا*، وهو نسخة ثانية تعمل على جهازك وحده، ويعلّمك الإقران والبحث والحجر. جرّب إرسال أرقام خاطئة وشاهده يرفضها. ويُحذف عند انتهاء الجولة.
-4. **اقترن بصديقك.** ينشئ أحدكما دعوة من صفحة **الإقران** ويرسلها بشكل خاص، فيلصقها الآخر ويعيد ردًا، ثم يُرسل إليه إيصال. بعدها **اتصلا صوتيًا وطابقا الأرقام العشرة**. إن اختلف رقم واحد فاضغط «رفض».
-5. **إن كنت تستضيف الخادم فاضغط «اسمح لهذا الصديق على خادمي»** بعد تطابق الأرقام.
-6. **اضغط «التحقق من التفرّغ»** في بطاقة صديقك. إن اختلف اختياركما فسيخبرك Kinlink ويعرض عليك التغيير.
+2. **اتصلا صوتيًا وطابقا الأرقام العشرة.** تظهر على الجهازين. إن اختلف رقم واحد فاضغط «رفض». وإن ضغط كلاكما «قبول» تبادل Kinlink رسالة في كل اتجاه وأخبركما أنكما متصلان. وقبل ذلك يذكر من عليه أن يضغط ماذا.
+3. **أو خذ الجولة أولًا.** يشغّل Kinlink *صديقًا تجريبيًا*، وهو نسخة ثانية تعمل على جهازك وحده، ويعلّمك الإقران والبحث والحجر. جرّب إرسال أرقام خاطئة وشاهده يرفضها. ويُحذف عند انتهاء الجولة.
+4. **إن حال شيء بينكما** فاضغط «إصلاح الاتصال» في بطاقة صديقك، فيجد Kinlink السبب ويعرض الزر المناسب. وإن غيّر أحدكما طريقة الاتصال لاحقًا ذكر Kinlink من لن يصل إليك وأعطاك رسالة لهم.
 
-يبدأ صديقك بمستوى «غريب» ولا يرى شيئًا يُذكر، وترفع مستواه من صفحة **الأصدقاء** متى شئت.
+يبدأ صديقك بمستوى «غريب» ولا يرى شيئًا يُذكر، ويسألك Kinlink في النهاية عما تسمح له به، ويمكنك تغييره من صفحة **الأصدقاء**.
 
 ### الخصوصية، وما يراه الخادم الوسيط
 

@@ -14,6 +14,14 @@ The inviter commits to a random value inside the invite and reveals it only afte
 
 An invite also says how the inviter connects. That part is not covered by the digits, because it decides only *how* a PC is looked for, never *who* it is: every connection must prove the pinned identity. So a changed invite can make a friend unreachable, or name another relay. Kinlink accepts only HTTPS addresses without credentials (or plain HTTP inside a private network), shows the address and asks first. For *Same network only* it accepts only private IPv4 addresses.
 
+From 0.9.0 the friend's Kinlink can bring its answer to the inviter over the connection and take the receipt back (`src/knock.rs`). The codes, the commitment and the digits are the same. The inviter answers only while an invite is open, only the holder of that invite, only if the connection proves the identity named in the answer, and once. Everyone else gets silence, and tries are limited. Whoever uses an invite first gets the one answer, as before: their digits don't match the friend's. Anyone who knows a device ID can see that it runs 0.9.0 or newer. The time to compare is 5 minutes, up from 90 seconds. It gives no second guess, because the digits belong to one exchange.
+
+A pairing counts as finished once a message went each way. One that never got that far can be done again, or given up without blocking the other PC. A friend the owner unpaired after that stays blocked.
+
+### Changing the connection later
+
+A code that asks a friend to follow holds the way of connecting and a time, signed with the sender's identity. Only a paired friend's code from the last 30 days is accepted. It names nobody, but whoever sees it learns the address of an own relay. It shows what would change and which friends would be lost, and nothing happens without a click. Someone who has a friend's old code can only offer that old choice again.
+
 ## How friends reach each other
 
 | Choice | Listens | Contacts | Seen by others |
@@ -76,6 +84,14 @@ Each friend gets 4 connections at a time, 120 new ones, 6 pings and 120 requests
 **Clocks.** Two paired PCs may differ by 5 minutes, because home PCs often drift. The time in a message doesn't say who sent it; the pinned keys of the connection do. What the time limits is how long a copy could be used, so each message ID is remembered, on every connection, for as long as the message could still pass, and an invitation to a majlis is used up once. A replay therefore needs the friend's own key, and then it gains nothing over a new message.
 
 **Reading what arrives.** All JSON from outside is read in one place, which refuses nesting deeper than 64 levels before a parser sees it. Without that, one small message from any paired friend could end the program, as it could up to version 0.6.1.
+
+## Your projects and skills
+
+The search runs only when the owner starts it, in folders they chose, for at most a minute. Whole drives, the whole user folder, system folders and places of keys can't be chosen. It follows no links or junctions and opens no file that is only in the cloud. It looks at names, and reads at most 2 KB of a README.md or SKILL.md, from which it keeps the title and first line. A line that looks like a secret or an email address is dropped. These words are untrusted and are shown as text. The list is encrypted in the profile, and only the window can ask for it. Another program of the same Windows user could search the folders itself.
+
+The address of a project is read from its Git settings when the owner opens *Share*, never with a name or password in it. *Get this project* accepts HTTPS addresses of public hosts only and runs Git without the owner's settings, hooks, filters, submodules and sign-ins. What it brings is still a stranger's code: an editor or agent that opens the folder may run it.
+
+From Orca, Kinlink takes names and folders, nothing agents wrote and no pairing code.
 
 ## Local programs and AI tools
 
@@ -140,7 +156,7 @@ A manifest names one file, its size and SHA-256, and is signed with Ed25519. Kin
 - A relay learns who talks to whom and when.
 - A stolen identity key works until friends revoke it.
 - Many networks together can keep a relay busy. Anyone who knows its address can use up a daily limit, or cost its host money on a paid plan.
-- Two friends who both run 0.7.1 were tested over a relay on one PC, not yet for long over two home networks.
+- Two friends were tested over a relay on one PC, not yet for long over two home networks.
 - Boards were tested with a stand-in for Orca and one short run with a real one. A later Orca may answer differently. Kinlink then says so and starts nothing.
 - *Make my relay* was tested with a stand-in, not yet with the real Cloudflare.
 - On *Same network only* and on public relays, strangers can still knock. It costs this PC a little work each time.

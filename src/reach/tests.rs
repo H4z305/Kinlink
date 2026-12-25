@@ -172,3 +172,71 @@ async fn profiles_and_codes_from_0_6_1_still_work() {
     let kept = serde_json::to_value(&peer).unwrap();
     assert!(kept.get("via").is_none() && kept.get("practice").is_none(), "0.6.1 can read it back");
 }
+/// A stranger, an old response and a second guest get silence. The holder of the invite gets the same answer twice at most.
+#[tokio::test(flavor = "multi_thread")]
+async fn knock_answers_only_the_holder_of_an_open_invite() {
+    stand_ins();
+    let (a, b, c) = (Pc::on("lan").await, Pc::on("lan").await, Pc::on("lan").await);
+    let id = |v: Value| v["id"].as_str().unwrap().to_owned();
+    let (b_id, c_id) = (id(b.ask(&["status"]).await.unwrap()), id(c.ask(&["status"]).await.unwrap()));
+    let invite = text(&a.ask(&["invite"]).await.unwrap(), "invite");
+    let response = text(&b.ask(&["redeem", &invite]).await.unwrap(), "response");
+    let knocked = |who: &str, what: &str| a.state().lock().unwrap().knocked(who, what);
+    let stage = async || a.ask(&["pairing"]).await.unwrap()["stage"].clone();
+    // Someone else's connection with B's words, an invite in place of a response, and nonsense use nothing up.
+    for (who, what) in [(&c_id, response.as_str()), (&b_id, invite.as_str()), (&b_id, "7b22"), (&b_id, "")] {
+        assert!(knocked(who, what).is_err());
+    }
+    let mut other: Value = serde_json::from_slice(&hex::decode(&response).unwrap()).unwrap();
+    other["Redeem"]["epoch"] = json!("ab".repeat(32));
+    assert!(knocked(&b_id, &hex::encode(other.to_string())).is_err());
+    assert_eq!(stage().await, "invited", "the invite is still good");
+    assert!(!a.ask(&["log"]).await.unwrap().to_string().contains("ALERT"), "a stranger can't write alarms");
+    // The answer got lost on its way: B asks again and hears the same.
+    let first = knocked(&b_id, &response).unwrap();
+    assert_eq!((knocked(&b_id, &response).unwrap(), stage().await), (first, json!("compare")));
+    let shown = b.ask(&["knock"]).await.unwrap();
+    assert_eq!(shown["sas"], a.ask(&["pairing"]).await.unwrap()["sas"]);
+    c.ask(&["redeem", &invite]).await.unwrap();
+    assert!(c.ask(&["knock"]).await.is_err(), "used up");
+    // Nobody is a friend before the owner accepts.
+    assert_eq!(a.ask(&["friends"]).await.unwrap(), json!([]));
+    a.ask(&["reject"]).await.unwrap();
+    assert!(knocked(&b_id, &response).is_err());
+    for pc in [a, b, c] {
+        pc.end().await;
+    }
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn switch_codes_count_only_from_a_friend_and_for_a_while() {
+    stand_ins();
+    let (a, b) = (Pc::on("lan").await, Pc::on("lan").await);
+    pair_up(&a, &b).await;
+    let sign = |at: u64, via: Value| {
+        let s = a.state();
+        let s = s.lock().unwrap();
+        let body = json!({"via":via,"port":0,"at":at}).to_string();
+        let sig = s.sign.sign(&[&b"kinlink/1 switch\0"[..], body.as_bytes()].concat()).to_bytes();
+        use base64::Engine;
+        format!("kinlink-switch:{}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode([&sig[..], body.as_bytes()].concat()))
+    };
+    let own = json!({"own":"https://relay.example.org/"});
+    for good in [sign(now(), json!("public")), sign(now() - 29 * 86400, own.clone())] {
+        assert_eq!(b.ask(&["switch", "read", &good]).await.unwrap()["alias"], "a");
+    }
+    for (bad, why) in [
+        (sign(now() - 31 * 86400, own), "too old"),
+        (sign(now() + 3 * 86400, json!("public")), "from the future"),
+        (sign(now(), json!({"own":"https://sam:x@relay.example.org/"})), "a password in it"),
+        (sign(now(), json!({"lan":["203.0.113.9"]})), "a public address"),
+        (sign(now(), json!("public")).replace("switch:", "switch:A"), "changed"),
+    ] {
+        assert_eq!(b.ask(&["switch", "use", &bad]).await.unwrap_err().to_string(), "bad_code", "{why}");
+    }
+    assert_eq!(b.ask(&["status"]).await.unwrap()["relay"], "lan", "nothing changed");
+    let code = sign(now(), json!("public"));
+    b.ask(&["revoke", "a"]).await.unwrap();
+    assert!(b.ask(&["switch", "read", &code]).await.is_err(), "no friend any more");
+    a.end().await;
+    b.end().await;
+}

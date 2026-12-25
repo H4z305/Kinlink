@@ -39,6 +39,10 @@ struct Pending {
     remote: Option<String>,
     challenge: String,
     via: Option<reach::Via>,
+    /// The response of this exchange: what the guest sends, and what the host took.
+    response: String,
+    /// The host's answer to it. Shown once more, and sent again if the guest didn't get it.
+    receipt: Option<String>,
 }
 #[derive(Default)]
 pub struct Pairing {
@@ -46,7 +50,9 @@ pub struct Pairing {
     pending: Option<Pending>,
 }
 
-const CONFIRM: Duration = Duration::from_secs(90);
+/// From using a code to comparing the digits. Copying codes by hand and starting a call takes people minutes. The digits
+/// are bound to both PCs and to this one exchange, so more time gives an attacker no second guess.
+const CONFIRM: Duration = Duration::from_secs(300);
 impl Pairing {
     pub(super) fn inline_offer(&self, previous: &str) -> Result<bool> {
         if self.pending.is_some() {
@@ -69,7 +75,11 @@ impl Pairing {
     pub(super) fn waiting(&self) -> bool {
         self.pending.is_some()
     }
-    /// As if the 90 seconds had passed.
+    /// Whether an invite is out and nobody has answered it yet.
+    pub(super) fn open(&self) -> bool {
+        self.pending.is_none() && self.offer.as_ref().is_some_and(|(_, deadline, _)| *deadline > Instant::now())
+    }
+    /// As if the time had passed.
     #[cfg(test)]
     pub(super) fn run_out(&mut self) {
         self.pending.as_mut().unwrap().deadline = Instant::now();
@@ -152,6 +162,7 @@ impl State {
         ensure!(input.len() <= 2048, "invalid code");
         let secret = hex::encode(random());
         let mut out = json!({});
+        let mut response = input.to_owned();
         let (id, port, challenge, remote, nonce, opening, via) =
             match outside::json(&hex::decode(input)?)? {
                 Code::Invite(o) => {
@@ -171,14 +182,15 @@ impl State {
                     let epoch = digest(&["epoch", &o.challenge]);
                     let nonce = hex::encode(random());
                     let commit = commitment(&self.id, &o.id, &epoch, &secret);
-                    out["response"] = json!(code(&Code::Redeem(Response {
+                    response = code(&Code::Redeem(Response {
                         nonce: nonce.clone(),
                         id: self.id.clone(),
                         port: self.config.port,
                         epoch,
                         commit,
                         via: self.announce()?,
-                    }))?);
+                    }))?;
+                    out["response"] = json!(response);
                     (o.id, o.port, o.challenge, None, nonce, None, o.via)
                 }
                 Code::Redeem(r) => {
@@ -211,23 +223,25 @@ impl State {
                     )
                 }
             };
-        ensure!(
-            id.parse::<EndpointId>()?.to_string() == id
-                && id != self.id
-                && !self.peers.contains_key(&id),
-            "invalid or existing peer"
-        );
+        ensure!(id.parse::<EndpointId>()?.to_string() == id && id != self.id, "invalid peer");
+        // A pairing that only one side finished can be done again. One that ever worked can't be replaced by a code.
+        if let Some(p) = self.peers.get(&id) {
+            ensure!(!p.revoked, Reason::Blocked);
+            ensure!(p.real() && !p.social.met(), Reason::AlreadyFriends);
+        }
         if let Some(v) = &via {
             v.validate()?;
         }
         let epoch = digest(&["epoch", &challenge]);
         let mut digits = String::new();
+        let mut receipt = None;
         if let Some(opening) = opening {
             digits = sas(&self.id, &id, &opening, &nonce)?;
             let own = commitment(&self.id, &id, &epoch, &secret);
-            out["receipt"] = json!(format!("{own}.{opening}"));
+            receipt = Some(format!("{own}.{opening}"));
+            out["receipt"] = json!(receipt);
             out["sas"] = json!(digits);
-            out["name"] = json!(self.free_name());
+            out["name"] = json!(self.name_for(&id));
         }
         self.store.record("await confirmation", &id)?;
         if self.practice.as_ref().is_none_or(|(p, _)| *p != id) {
@@ -246,11 +260,54 @@ impl State {
             remote,
             challenge,
             via,
+            response,
+            receipt,
         });
         Ok(out)
     }
+    /// Where the exchange stands. The page asks, because the friend's Kinlink may have answered by itself.
+    pub(super) fn pairing(&mut self) -> Value {
+        self.pair.expire();
+        let left = |end: Instant| end.saturating_duration_since(Instant::now()).as_secs();
+        match &self.pair.pending {
+            Some(p) if !p.sas.is_empty() => {
+                json!({"stage":"compare","id":p.id,"sas":p.sas,"name":self.name_for(&p.id),"receipt":p.receipt,"left":left(p.deadline)})
+            }
+            Some(p) => json!({"stage":"waiting","id":p.id,"response":p.response,"left":left(p.deadline)}),
+            None if self.pair.open() => json!({"stage":"invited"}),
+            None => json!({"stage":"none"}),
+        }
+    }
+    /// The friend's Kinlink brings the response itself. `from` is who the connection proved to be.
+    pub(super) fn knocked(&mut self, from: &str, response: &str) -> Result<String> {
+        ensure!(response.len() <= 2048, "invalid code");
+        if let Some(p) = self.pair.pending.as_ref().filter(|p| p.id == from && p.response == response) {
+            return p.receipt.clone().ok_or(anyhow!("invalid stage"));
+        }
+        // Checked before anything is used up or written down: nobody but the holder of this invite gets further.
+        let Code::Redeem(r) = outside::json(&hex::decode(response)?)? else { bail!("not a response") };
+        ensure!(r.id == from && self.pair.open(), "not expected");
+        let mine = self.pair.offer.as_ref().is_some_and(|(o, _, _)| r.epoch == digest(&["epoch", &o.challenge]));
+        ensure!(mine, "not expected");
+        self.redeem(response)?;
+        self.pair.pending.as_ref().and_then(|p| p.receipt.clone()).ok_or(anyhow!("invalid stage"))
+    }
+    /// For the guest: where the inviter is, and what to bring there.
+    pub(super) fn knock(&self) -> Result<(iroh::EndpointAddr, String)> {
+        let p = self.pair.pending.as_ref().filter(|p| p.remote.is_none()).ok_or(anyhow!("no pending pair"))?;
+        ensure!(p.via.is_some() && self.config.relay != "disabled", Reason::DifferentConnection);
+        Ok((self.address(&p.id, p.via.as_ref(), p.port, false)?, p.response.clone()))
+    }
+    /// The receipt belongs to this very exchange, not to one that started while it was on its way.
+    pub(super) fn knock_answered(&mut self, response: &str, receipt: &str) -> Result<Value> {
+        ensure!(self.pair.pending.as_ref().is_some_and(|p| p.response == response), "expired");
+        self.reveal(receipt)
+    }
     /// A short name that nobody has or had, so that accepting it can't fail. The owner may type another one.
-    fn free_name(&self) -> String {
+    fn name_for(&self, id: &str) -> String {
+        if let Some(p) = self.peers.get(id) {
+            return p.alias.clone();
+        }
         let free = |n: &String| !self.peers.values().any(|p| p.alias == *n);
         std::iter::once("friend".to_owned()).chain((2..).map(|n| format!("friend-{n}"))).find(free).unwrap_or_default()
     }
@@ -267,13 +324,14 @@ impl State {
         );
         p.sas = sas(&p.id, &self.id, opening, &p.nonce)?;
         p.remote = Some(remote.into());
-        let result = json!({"id":p.id,"sas":p.sas,"name":self.free_name()});
+        let result = json!({"id":p.id,"sas":p.sas,"name":self.name_for(&p.id)});
         self.pair.pending = Some(p);
         Ok(result)
     }
     pub fn accept(&mut self, args: &[String]) -> Result<Value> {
         // A name that can't be used costs nothing: the digits were compared, and the owner types another one.
-        let alias = &self.new_name(args.get(1).map_or("", String::as_str), None)?;
+        let who = self.pair.pending.as_ref().map(|p| p.id.clone());
+        let alias = &self.new_name(args.get(1).map_or("", String::as_str), who.as_deref())?;
         let p = self.pair.pending.take().ok_or(anyhow!("no pending pair"))?;
         ensure!(Instant::now() < p.deadline, "confirmation expired");
         ensure!(
@@ -321,9 +379,11 @@ mod tests {
                 nonce: String::new(),
                 challenge: String::new(),
                 via: None,
+                response: String::new(),
+                receipt: None,
             }),
         };
-        assert_eq!(CONFIRM.as_secs(), 90);
+        assert_eq!(CONFIRM.as_secs(), 300);
         pairing.expire();
         assert!(pairing.pending.is_none());
     }

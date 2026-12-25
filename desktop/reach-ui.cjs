@@ -119,27 +119,20 @@ function bridge([lang, theme]) {
       }
     };
 
-    // Setup: a friend's invite, three choices and "decide later", none taken for the owner, and no step without one.
+    // Setup: one question, nothing taken for the owner, and no step without an answer. test: v090-ui.cjs has the rest.
     await page.setViewportSize({ width: 1120, height: 1430 }); // the whole step, with its button in place
     await load();
-    const create = T("Create identity", "إنشاء الهوية");
-    assert.equal(await page.locator("input[name=relay]").count(), 5);
-    assert.equal(await page.locator("input[name=relay]:checked").count(), 0);
+    assert.deepEqual(await page.locator("input[name=relay]").evaluateAll((l) => l.map((i) => [i.value, i.checked])), [["n0", false], ["invite", false], ["disabled", false]]);
     await snap("setup-choice");
-    await press(create);
-    await see(T("Choose how friends reach this PC, or pick Decide later.", "اختر كيف يصل أصدقاؤك إلى هذا الجهاز، أو اختر «أقرّر لاحقًا»."));
+    await press(T("Create identity", "إنشاء الهوية"));
+    await see(T("Choose one to go on.", "اختر واحدًا للمتابعة."));
     assert.deepEqual(await relays(), [], "nothing is created or contacted without a choice");
-    assert.deepEqual(await page.locator("input[name=relay]").evaluateAll((l) => l.map((i) => i.value)), ["invite", "private", "n0", "lan", "disabled"], "own relay comes first of the ways to connect");
-    for (const value of ["n0", "private", "lan"]) {
-      await pick(value);
-      const sees = page.getByText(T("Whoever runs the relay can still see both IP addresses", "يستطيع من يشغّل الخادم رؤية عنواني IP"), { exact: false });
-      assert.equal(await sees.isVisible(), value !== "lan", value);
-      assert.equal(await page.locator(".field-error").innerText(), "", "the hint goes once something is chosen");
-      await snap("setup-" + value);
-    }
-    await pick("invite");
-    await snap("setup-invited");
-    await pick("private");
+    await pick("n0");
+    const way = (value) => page.locator(`input[name=way][value="${value}"]`).check();
+    await page.locator(".other-ways > summary").click();
+    await way("lan");
+    await snap("setup-lan");
+    await way("private");
     assert(await page.locator('input[name=host][value="make"]').isChecked());
     assert.equal(await page.locator('.reach-own input[type="url"]').isVisible(), false, "nothing to fill in for a relay Kinlink makes");
     await page.locator('input[name=host][value="me"]').check();
@@ -149,22 +142,11 @@ function bridge([lang, theme]) {
     await snap("setup-own-host");
     // A refused secret: the identity exists, the owner is told, and the secret is gone from the page.
     await page.evaluate(() => (fix.said = { ok: false, why: "secret" }));
-    await press(create);
-    await see(T("The relay refused this admin secret", "رفض الخادم هذا الرمز السري"));
+    await press(T("Make an invite", "أنشئ دعوة"));
+    await see(T("Paste their response", "الصق رد صديقك"));
     assert.deepEqual(await relays(), [["create", "private", "https://kinlink-relay.example.workers.dev"]]);
     assert.deepEqual(await hostCalls(), [["host", "save", "https://kinlink-relay.example.workers.dev", "s3cret".repeat(6)]]);
     assert(!(await page.content()).includes("s3crets3cret"));
-    await load();
-    await pick("n0");
-    await press(create);
-    assert.deepEqual(await relays(), [["create", "n0", ""]]);
-    // Invited: straight to the one thing left to do, with nothing chosen or contacted until the invite is here.
-    await load();
-    await pick("invite");
-    await press(create);
-    await see(T("Paste your friend's invite", "الصق دعوة صديقك"));
-    assert.deepEqual(await relays(), [["create", "disabled", ""]]);
-    await snap("join");
 
     await page.setViewportSize({ width: 1120, height: 860 });
     // A friend's code that names another choice: said at once, with nothing redeemed until it is settled.
@@ -180,14 +162,14 @@ function bridge([lang, theme]) {
       await load({ relay, via });
       await page.evaluate(() => show(1));
       if (relay === "disabled") {
-        await see(T("Choose how friends reach you first", "اختر أولًا كيف يصل إليك أصدقاؤك"));
+        await see(T("The free relays are run by a company called n0", "الخوادم الوسيطة المجانية تشغّلها شركة اسمها n0"));
         await snap("pair-no-choice");
       }
       await page.getByLabel(T("Invite or response code", "رمز الدعوة أو الرد")).fill(invite);
       await press(T("Redeem", "استخدام الرمز"));
       if (via.theirs.local) await see(T("Careful: this address is inside a private network", "انتبه: هذا العنوان داخل شبكة خاصة"));
       if (name === "differs-guest" || name === "differs-local") await see(T("Your friend hosts a relay", "صديقك يستضيف خادمًا وسيطًا"));
-      else await see(relay === "disabled" ? T("You haven't yet", "ولم تختر أنت بعد") : T("You and your friend connect in different ways", "أنت وصديقك تتصلان بطريقتين مختلفتين"));
+      else await see(relay === "disabled" ? T("One click, and you connect the way your friend does", "بنقرة واحدة تتصل بالطريقة") : T("You and your friend connect in different ways", "أنت وصديقك تتصلان بطريقتين مختلفتين"));
       assert.equal(await page.evaluate(() => calls.some((c) => c[0] === "redeem" || c[0] === "join")), false, "the code is still unused");
       assert.deepEqual(await relays(), [], "no switch without a click");
       await snap(name);
@@ -208,8 +190,8 @@ function bridge([lang, theme]) {
       assert.deepEqual(await hostCalls(), []);
       await snap("paired-guest");
     }
-    // The host: one click after the digits, never by itself.
-    await load({ relay: "disabled", pending: "https://kinlink-relay.example.workers.dev/", host: { hosting: true } });
+    // The host: along with Accept, never before it.
+    await load({ said: { ok: false, why: "silent" }, relay: "disabled", pending: "https://kinlink-relay.example.workers.dev/", host: { hosting: true } });
     await page.evaluate(() => {
       pair = { id: "7c21".repeat(16), sas: "12345 67890", receipt: "ab.cd" };
       pairAt = Date.now();
@@ -217,13 +199,10 @@ function bridge([lang, theme]) {
     });
     await page.getByLabel(T("Name", "الاسم"), { exact: true }).fill("Sam");
     await press(T("Accept", "قبول"));
+    // Accept said that it lets the friend in as well. When the relay doesn't answer, the button is there to try again.
     const allow = T("Allow this friend on my relay", "اسمح لهذا الصديق على خادمي");
-    await see(allow);
-    assert.deepEqual(await hostCalls(), [], "nobody is allowed without a click");
-    await snap("paired-host");
-    await page.evaluate(() => (fix.said = { ok: false, why: "silent" }));
-    await press(allow);
     await see(T("The relay didn't answer", "لم يرد الخادم"));
+    await snap("paired-host");
     await page.evaluate(() => (fix.said = { ok: true }));
     await press(allow);
     await see(T("Allowed. Your friend can connect now.", "تم السماح، ويستطيع صديقك الاتصال الآن."));

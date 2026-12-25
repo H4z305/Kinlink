@@ -11,8 +11,8 @@ const pages = [
     "pairing",
     "Pairing",
     "الإقران",
-    "Link this PC with a friend's: swap codes, then compare 10 digits aloud.",
-    "اربط جهازك بجهاز صديقك: تبادلا الرموز، ثم طابقا 10 أرقام بصوت مسموع.",
+    "Link this PC with a friend's: one sends an invite, then you compare 10 digits aloud.",
+    "اربط جهازك بجهاز صديقك: يرسل أحدكما دعوة، ثم تطابقان 10 أرقام بصوت مسموع.",
   ],
   [
     "friends",
@@ -73,13 +73,15 @@ const pages = [
   ["workers","Workers","العمّال","Run a local agent and review its requests here.","شغّل وكيلًا محليًا وراجع طلباته هنا."],
   ["media","Pictures & files","الصور والملفات","Share pictures and PDFs, and look at what friends share. Pictures are cleaned on this PC first, and PDFs are never opened.","شارك الصور وملفات PDF، وشاهد ما يشاركه أصدقاؤك. تُنظَّف الصور على هذا الجهاز أولًا، ولا تُفتح ملفات PDF أبدًا."],
   ["voice","Voice notes","الملاحظات الصوتية","Turn a voice note to your Telegram bot into text on this PC, then send the text to a friend after you approve it.","حوّل ملاحظة صوتية إلى بوت تيليجرام إلى نص على هذا الجهاز، ثم أرسل النص إلى صديق بعد موافقتك."],
-  ["projects","Projects","المشاريع","Plan and build something with a trusted friend, together or in turns.","خطّط وأنجز مع صديق موثوق، معًا أو بالتناوب."],
+  ["projects","Shared projects","المشاريع المشتركة","Plan and build something with a trusted friend, together or in turns.","خطّط وأنجز مع صديق موثوق، معًا أو بالتناوب."],
   ["boards","Boards","اللوحات","Turn agreed steps into work: agents in your Orca, you, or a friend.","حوّل الخطوات المتفق عليها إلى عمل ينجزه وكلاؤك في Orca أو أنت أو صديقك."],
+  ["things","My projects","مشاريعي","The projects and skills on this PC, in one place. Only you see this list.","المشاريع والمهارات الموجودة على هذا الجهاز في مكان واحد. لا يرى هذه القائمة غيرك."],
+  ["home","Home","الرئيسية","Your projects, what is running, and what waits for you.","مشاريعك، وما يعمل الآن، وما ينتظرك."],
 ];
 // Sidebar order. Indexes stay stable because tour.js and older pages call show(n).
-const NAV = [0, 7, 1, 2, 9, 13, 14, 10, 3, 4, 11, 12, 5, 8, 6];
+const NAV = [0, 16, 15, 7, 1, 2, 9, 13, 14, 10, 3, 4, 11, 12, 5, 8, 6];
 const MAJLIS_PAGE = 9;
-const NAV_ICON = { setup: "start", feedback: "send" };
+const NAV_ICON = { setup: "start", feedback: "send", home: "box", things: "folder" };
 let page = 0,
   profile,
   link,
@@ -135,8 +137,8 @@ const E = {
     "لم يعمل هذا الرمز. تأكد أنه منسوخ كاملًا وأن صلاحيته لم تنتهِ، فالدعوة تصلح لمرة واحدة وحتى 10 دقائق.",
   ],
   accept: [
-    "Pairing didn't finish. The 90 seconds may have run out, or the receipt didn't match. Start again with a new invite.",
-    "لم يكتمل الإقران. ربما انتهت مهلة 90 ثانية أو لم يتطابق الإيصال. ابدأ من جديد بدعوة جديدة.",
+    "Pairing didn't finish. The 5 minutes may have run out, or the receipt didn't match. Start again with a new invite.",
+    "لم يكتمل الإقران. ربما انتهت مهلة 5 دقائق أو لم يتطابق الإيصال. ابدأ من جديد بدعوة جديدة.",
   ],
   reject: [
     "Couldn't cancel this exchange. Refresh and try again.",
@@ -265,12 +267,15 @@ function chrome() {
 }
 // Elauncher's `--open`. Rust passes one name from its own fixed list; this shows that page and does nothing
 // else. Shelf search sits on the shelf page. "home" is the page a normal start opens.
-const SCREENS = { pairing: 1, feedback: 8, friends: 2, decisions: 3, majlis: MAJLIS_PAGE, projects: 13, workers: 10, shelf: 4, circle: 4, workspace: 7, settings: 6 };
+const SCREENS = { home: HOME_PAGE, pairing: 1, feedback: 8, friends: 2, decisions: 3, majlis: MAJLIS_PAGE, projects: 13, workers: 10, shelf: 4, circle: 4, workspace: 7, settings: 6 };
+/// Someone who only invited a friend has used Kinlink too, whatever is left of the setup.
+let hasFriends = false;
+const landing = () => (wzDone() || hasFriends ? HOME_PAGE : 0);
 async function openScreen(name) {
   for (let i = 0; working && i < 50; i++) await new Promise((done) => setTimeout(done, 100));
   // An open question or an unfinished action stays where it is: the window only comes to the front.
   if (working || !profile?.id || $("dialog").open) return;
-  await act(() => show(SCREENS[name] ?? (wzDone() ? 7 : 0)), E.page);
+  await act(() => show(SCREENS[name] ?? landing()), E.page);
   // The page changed under the pointer, so ignore clicks for a moment.
   panel.inert = true;
   await new Promise((done) => setTimeout(done, 700));
@@ -296,7 +301,7 @@ async function show(i) {
   const frag = document.createDocumentFragment();
   try {
     if (i === 0) wizHead = null;
-    await [setup, pairing, friends, decisions, shelf, doctor, settings, workspace, feedbackPage, majlisPage, workersPage, mediaPage, voicePage, projectsPage, boardsPage][i](
+    await [setup, pairing, friends, decisions, shelf, doctor, settings, workspace, feedbackPage, majlisPage, workersPage, mediaPage, voicePage, projectsPage, boardsPage, thingsPage, homePage][i](
       frag,
       r,
     );
@@ -807,16 +812,15 @@ async function setup(out, r) {
 }
 
 /* Pairing */
-const LIMIT = 90;
+const LIMIT = 300;
 function progress(stage) {
   const ol = cls(
     el(
       "ol",
       ...[
         ["Invite", "الدعوة"],
-        ["Swap codes", "تبادل الرموز"],
         ["Compare digits", "مطابقة الأرقام"],
-        ["Paired", "اكتمال الإقران"],
+        ["Connected", "متصلان"],
       ].map(([en, a], i) => {
         const li = el("li", t(en, a));
         if (i < stage) li.className = "done";
@@ -875,7 +879,7 @@ async function createInvite(short) {
   pairShort = short;
   pair = await rpc(...(short ? ["invite", "5m"] : ["invite"]));
   await show(1);
-  await copied(pair.invite, t("Invite copied. Paste it into a chat with your friend.", "نُسخت الدعوة. الصقها في محادثة مع صديقك."));
+  if (pair.invite) await copied(pair.invite, t("Invite copied. Paste it into a chat with your friend.", "نُسخت الدعوة. الصقها في محادثة مع صديقك."));
 }
 /// A pasted code is used at once when it looks complete. Chat apps may have broken it into lines.
 const oneLine = (v) => v.replace(/\s+/g, "");
@@ -888,6 +892,11 @@ function onPaste(input, whole, run, err) {
 }
 // The code says how the friend connects. A mismatch is settled first, while the code is still unused.
 async function redeemCode(value, approved = false) {
+  if (SWITCH_CODE.test(value)) {
+    pair = { plan: await rpc("switch", "read", value), switchCode: value };
+    joining = false;
+    return show(1);
+  }
   const differs = approved ? null : await rpc("via", value);
   if (differs?.match === false) pair = { differs, value };
   else {
@@ -898,16 +907,18 @@ async function redeemCode(value, approved = false) {
     pairAt = Date.now();
     joining = false;
   }
+  // Both connect the same way now, so the friend's Kinlink can be asked directly.
+  pair.byHand = !connected();
   await show(1);
-  if (pair.response) await copied(pair.response, t("Response copied. Send it back to your friend.", "نُسخ الرد. أرسله إلى صديقك."));
+  if (pair.response && pair.byHand) await copied(pair.response, t("Response copied. Send it back to your friend.", "نُسخ الرد. أرسله إلى صديقك."));
   if (pair.receipt) await copied(pair.receipt, t("Receipt copied. Send it to your friend, then compare the digits.", "نُسخ الإيصال. أرسله إلى صديقك ثم طابقا الأرقام."));
 }
 function redeemForm(main) {
   const input = field(t("Invite or response code", "رمز الدعوة أو الرد"), {
     dir: "ltr",
   });
-  const use = () => redeemCode(oneLine(input.value).replace(/^kinlink:\/\/invite\//, ""));
-  onPaste(input.i, /^(kinlink:\/\/invite\/)?[0-9a-f]{160,}$/i, use, E.redeem);
+  const use = () => redeemCode(findCode(input.value));
+  onPaste(input.i, /[0-9a-f]{160,}|kinlink-switch:[\w-]{90,}/i, use, E.redeem);
   return cls(el("div", input.n, button(t("Redeem", "استخدام الرمز"), use, main ? "primary" : "", E.redeem)), "row end");
 }
 /// The exchange is over without a friend. Whatever it changed about the connection has been put back by now.
@@ -920,8 +931,22 @@ async function pairingEnded() {
   if (approved && profile.pending !== approved && !String(profile.relay).includes(approved))
     say(t("Your earlier connection choice is back.", "عاد اختيارك السابق للاتصال."));
 }
-function pairing(out, r) {
-  if (pair.differs) return out.append(reachDiffers(pair.differs, () => redeemCode(pair.value, true)));
+async function pairing(out, r) {
+  if (pair.sas) pair.hosting ??= await hosting();
+  if (pair.differs) return void out.append(reachDiffers(pair.differs, () => redeemCode(pair.value, true)));
+  if (pair.plan) return switchPage(out);
+  if (pair.response && !pair.byHand) {
+    out.append(
+      progress(0),
+      card(
+        t("Reaching your friend's Kinlink", "جارٍ الوصول إلى Kinlink عند صديقك"),
+        { sub: t("Next you compare 10 digits aloud, so call your friend now.", "بعدها تطابقان 10 أرقام بصوت مسموع، فاتصل بصديقك الآن.") },
+        spinner(t("This takes a few seconds…", "يستغرق هذا بضع ثوانٍ…")),
+      ),
+    );
+    void knock(r);
+    return;
+  }
   if (pair.response) {
     const receipt = field(t("Receipt from your friend", "الإيصال من صديقك"), {dir:"ltr"});
     const check = async()=>{
@@ -937,9 +962,9 @@ function pairing(out, r) {
     return;
   }
   if (pair.sas) {
-    const invitee = !pair.receipt;
-    out.append(progress(2));
-    if (pair.receipt) out.append(card(t("Send this receipt before comparing digits","أرسل هذا الإيصال قبل مطابقة الأرقام"),{},share(pair.receipt,t("Copy receipt","نسخ الإيصال"))));
+    const invitee = !pair.receipt, host = pair.hosting;
+    out.append(progress(1));
+    if (pair.receipt && !pair.auto) out.append(card(t("Send this receipt before comparing digits","أرسل هذا الإيصال قبل مطابقة الأرقام"),{},share(pair.receipt,t("Copy receipt","نسخ الإيصال"))));
     const alias = nameField(pair.name);
     alias.i.addEventListener("focus", () => alias.i.select());
     const accept = button(
@@ -949,10 +974,11 @@ function pairing(out, r) {
         const args = ["accept", pair.sas, alias.value];
         try {
           pair = await rpc(...args);
-          pairAlias = alias.value.replace(/\s+/g, " ");
-          pair.host = await hosting();
-          // Chosen already: by the build, by approving a friend's address, or by hosting it.
-          if (profile.activateDefault || (profile.pending && (pair.host || profile.pending === relayApproved))) {
+          pairAlias = alias.value.replace(/\s+/g, " ").trim();
+          pair.relayHost = !host && !!relayApproved && relayApproved === profile.pending;
+          pair.host = host;
+          // Chosen already: by the build, by approving a friend's address, or by this owner. It waited for the first friend.
+          if (profile.pending) {
             try {
               await rpc("activate");
               profile = await rpc("boot");
@@ -960,6 +986,8 @@ function pairing(out, r) {
               say(t(...E.activate), true);
             }
           }
+          // The button said so. Without it the friend's PC could not get in.
+          if (host) pair.allowed = hostSaid(await rpc("host", "allow", pair.id).catch(() => null));
         } catch (e) {
           if (reasonCode(e) === "bad_text") {
             // Only the name was refused. The digits still stand, so the friend doesn't have to start again.
@@ -1024,24 +1052,25 @@ function pairing(out, r) {
             "اقرأ أرقامك لصديقك في مكالمة أو وجهًا لوجه، ثم استمع إلى أرقامه. قارنا بالصوت لا برسالة نصية.",
           ),
         ),
-        idBlock(pair.id, t("Their PC", "جهاز صديقك")),
+        cls(el("details", el("summary", t("More about this exchange", "المزيد عن هذا التبادل")), idBlock(pair.id, t("Their PC", "جهاز صديقك")),
+          pair.auto && pair.receipt ? el("div", help(t("Only if your friend's Kinlink asks for a receipt:", "فقط إن طلب Kinlink عند صديقك إيصالًا:")), share(pair.receipt, t("Copy receipt", "نسخ الإيصال"))) : null), "more"),
       ),
       card(
         t("Do all 10 digits match?", "هل تطابقت الأرقام العشرة كلها؟"),
         {},
         alias.n,
-
+        host ? help(t("Accepting also allows this friend on your relay.", "القبول يسمح أيضًا لهذا الصديق بالدخول إلى خادمك الوسيط.")) : null,
         cls(el("div", accept, reject), "actions split"),
         late,
         help(
           invitee
             ? t(
-                "Accepting finishes pairing on this PC. Your friend starts as a stranger; you can raise trust in Friends.",
-                "بالقبول يكتمل الإقران على هذا الجهاز. يبدأ صديقك بمستوى «غريب»، ويمكنك رفع الثقة من صفحة الأصدقاء.",
+                "Accepting finishes pairing on this PC. Your friend starts as a stranger. You decide next what they may do.",
+                "بالقبول يكتمل الإقران على هذا الجهاز. يبدأ صديقك بمستوى «غريب»، ثم تقرر ما تسمح له به.",
               )
             : t(
-                "Compare all ten digits aloud before accepting. They start as a stranger; you can raise trust in Friends.",
-                "طابق الأرقام العشرة بصوت مسموع قبل القبول. يبدأ صديقك بمستوى «غريب»، ويمكنك رفع الثقة من صفحة الأصدقاء.",
+                "Compare all ten digits aloud before accepting. They start as a stranger. You decide next what they may do.",
+                "طابق الأرقام العشرة بصوت مسموع قبل القبول. يبدأ صديقك بمستوى «غريب»، ثم تقرر ما تسمح له به.",
               ),
         ),
         help(
@@ -1054,57 +1083,22 @@ function pairing(out, r) {
     );
     return;
   }
-  if (pair.offline_notice) {
-    const title = pairAlias
-      ? t(
-          ["Paired with ", text(pairAlias)],
-          ["تم الإقران مع ", text(pairAlias)],
-        )
-      : t("Paired", "تم الإقران");
-    out.append(
-      progress(3),
-      card(
-        title,
-        { tone: "ok" },
-        hint(t("They start as a stranger. If this PC is ever lost, tell your friend, so that they revoke it.", "يبدأ صديقك بمستوى «غريب». وإن فقدت هذا الجهاز يومًا فأخبر صديقك ليلغي الإقران معه.")),
-        pair.host ? allowOnRelay(pair.id) : null,
-        !pair.host && relayApproved && reachMode() === "private"
-          ? hint(t("Your friend hosts the relay. You're connected once they press \u201cAllow this friend on my relay\u201d.", "صديقك يستضيف الخادم. تتصلان بعد أن يضغط «اسمح لهذا الصديق على خادمي»."))
-          : null,
-        profile.pending
-          ? cls(
-              el(
-                "div",
-                icon("alert", 20),
-                el(
-                  "div",
-                  hint(t("Your relay is still off. Ask its operator to allow both device IDs, then switch it on.", "خادمك الوسيط ما زال متوقفًا. اطلب من مشغّله السماح بمعرّفي الجهازين ثم شغّله.")),
-                  actions(
-                    button(t("Switch on the relay", "تشغيل الخادم الوسيط"), async () => {
-                      await rpc("activate");
-                      profile = await rpc("boot");
-                      await show(1);
-                      say(t("The relay is on", "الخادم الوسيط يعمل"));
-                    }, "", E.activate),
-                  ),
-                ),
-              ),
-              "warn-box",
-            )
-          : null,
-        actions(
-          primary(t("Done", "تم"), () => {
-            pair = {};
-            return show(2);
-          }),
-        ),
-      ),
-    );
-    return;
-  }
+  if (pair.offline_notice) return finishPage(out, r);
   if (pair.invite) {
+    // An own relay starts with the first friend, and an older Kinlink knows only the codes.
+    const byHand = connected()
+      ? cls(
+          el("details", el("summary", t("Your friend sent you a code back?", "أرسل إليك صديقك رمزًا؟")),
+            help(t("An older Kinlink, or a PC that can't reach yours yet, answers with a code. Paste it here.", "الإصدارات الأقدم من Kinlink، أو جهاز لا يصل إلى جهازك بعد، ترد برمز. الصقه هنا.")), redeemForm(true)),
+          "by-hand",
+        )
+      : card(
+          t("Paste their response", "الصق رد صديقك"),
+          { sub: t("When your friend uses the invite, their PC shows a response code. Paste it here.", "عندما يستخدم صديقك الدعوة، يظهر على جهازه رمز رد. الصقه هنا.") },
+          redeemForm(true),
+        );
     out.append(
-      progress(1),
+      progress(0),
       card(
         t("Send this invite to your friend", "أرسل هذه الدعوة إلى صديقك"),
         {
@@ -1124,17 +1118,9 @@ function pairing(out, r) {
         },
         share(pair.invite, t("Copy invite", "نسخ الدعوة")),
         reachInInvite() ? help(reachInInvite()) : null,
+        connected() ? awaitFriend(r) : null,
       ),
-      card(
-        t("Paste their response", "الصق رد صديقك"),
-        {
-          sub: t(
-            "When your friend uses the invite, their PC shows a response code. Paste it here.",
-            "عندما يستخدم صديقك الدعوة، يظهر على جهازه رمز رد. الصقه هنا.",
-          ),
-        },
-        redeemForm(true),
-      ),
+      byHand,
     );
     return;
   }
@@ -1211,33 +1197,41 @@ function pairing(out, r) {
     setTimeout(() => form.querySelector("input")?.focus());
     return;
   }
-  if (reachMode() === "disabled" && !mk.phase) out.append(reachMissing());
+  const none = reachMode() === "disabled";
   out.append(
     progress(0),
     card(
       t("Invite a friend", "ادعُ صديقًا"),
       {
         sub: t(
-          "Create a one-time invite. Your friend uses it, then you compare 10 digits aloud.",
-          "أنشئ دعوة لمرة واحدة يستخدمها صديقك، ثم تطابقان 10 أرقام بصوت مسموع.",
+          "Create a one-time invite. Your friend pastes it, then you compare 10 digits aloud.",
+          "أنشئ دعوة لمرة واحدة يلصقها صديقك، ثم تطابقان 10 أرقام بصوت مسموع.",
         ),
       },
       set,
       groupWarn,
+      none ? hint(t(...PUBLIC_SEES)) : null,
       actions(
         primary(
-          t("Create invite", "إنشاء دعوة"),
-          () => createInvite(group()),
+          none ? t("Use the free relays and make an invite", "استخدم الخوادم المجانية وأنشئ دعوة") : t("Create invite", "إنشاء دعوة"),
+          async () => {
+            if (none) {
+              await rpc("relay", "n0", "opt-in");
+              profile = await rpc("boot");
+            }
+            await createInvite(group());
+          },
           E.invite,
         ),
       ),
+      none ? otherWays() : null,
     ),
     card(
       t("Got a code from a friend?", "وصلك رمز من صديق؟"),
       {
         sub: t(
-          "Paste their invite to join, or the response they sent back to finish your invite.",
-          "الصق دعوته للانضمام، أو الرد الذي أرسله لإكمال دعوتك.",
+          "Paste it here, whatever it is: an invite, a response to yours, or a message about switching the connection.",
+          "الصقه هنا أيًا كان: دعوة، أو ردًا على دعوتك، أو رسالة عن تغيير طريقة الاتصال.",
         ),
       },
       redeemForm(false),
@@ -1488,6 +1482,7 @@ async function friends(out, r) {
           : null,
         reachWarning(f),
         status,
+        f.via ? help([t("Connects through: ", "يتصل عبر: "), reachName(REACH_KIND[f.via])]) : null,
         host && f.reach !== false ? allowOnRelay(f.id, "quiet") : null,
         activityMeter(f.activity),
         f.paused
@@ -1579,7 +1574,7 @@ async function decisions(out, r) {
   if (releasedHits.length || releasedMisses.length) {
     out.append(card(t("Results from friends", "نتائج من الأصدقاء"), {},
       help(t("Descriptions come from friends. Treat them as untrusted text.", "الأوصاف واردة من الأصدقاء. تعامل معها كنصوص غير موثوقة.")),
-      ...releasedHits.map(hit=>el("div",row(text(hit.peer),code(hit.id)),hint(text(hit.description)))),
+      ...releasedHits.map(hit=>el("div",row(text(hit.peer),code(hit.id)),hint(text(hit.description)),getProject(hit.description))),
       releasedHits.length ? null : hint(t("Nobody who answered has a match.", "لا يوجد تطابق لدى من ردّوا."), "muted"),
       releasedMisses.length ? el("div", el("h3", t("No answer from", "لم يصل رد من")), cls(el("ul", ...releasedMisses.map(([name, why]) => el("li", reasonText(why, { alias: name }) ?? text(name)))), "plain-list")) : null,
       actions(button(t("Close results","إغلاق النتائج"),async()=>{releasedHits=[];releasedMisses=[];await show(3);}))));
@@ -2560,6 +2555,24 @@ async function settings(out) {
     : null;
   const guide = relayGuide();
   const privacy = hint(t(...RELAY_SEES));
+  const words = () => [mode.value === "private" ? "private" : mode.value, ...(mode.value === "private" ? [url.value] : mode.value === "n0" ? ["opt-in"] : [])];
+  /// Friends who can't follow are named first. Afterwards there is a message for them.
+  const careful = async () => {
+    const lost = await rpc("switch", "lost", ...words()).catch(() => []);
+    const all = lost.length ? await rpc("friends") : [], who = all.filter((f) => lost.includes(f.alias));
+    if (!who.length && mode.value !== "n0") return change();
+    confirmAction(
+      mode.value === "n0" ? t("Use the free public relays?", "استخدام الخوادم العامة المجانية؟") : t("Change how you connect?", "تغيير طريقة اتصالك؟"),
+      el("div", mode.value === "n0" ? hint(t(...PUBLIC_SEES)) : null, who.length ? lostNote(who.map((f) => f.alias)) : null),
+      mode.value === "n0" ? t("Use public relays", "استخدام الخوادم العامة") : t("Change it", "غيّرها"),
+      async () => {
+        const before = profile.relay;
+        await change();
+        if (who.length && profile.relay !== before && reachMode() !== "disabled") await askSwitch(who);
+      },
+      "primary",
+    );
+  };
   const change = async () => {
     // An own relay chosen before the first pairing is saved and waits for it.
     const wait = mode.value === "private" && !(await rpc("friends")).length;
@@ -2588,15 +2601,7 @@ async function settings(out) {
   };
   const apply = button(
     t("Apply", "تطبيق"),
-    () =>
-      mode.value === "n0"
-        ? confirmAction(
-            t("Use the free public relays?", "استخدام الخوادم العامة المجانية؟"),
-            privacy.cloneNode(true),
-            t("Use public relays", "استخدام الخوادم العامة"),
-            change,
-          )
-        : change(),
+    careful,
     "primary",
     [
       "Use an HTTPS address without credentials, query or fragment.",
@@ -2649,7 +2654,7 @@ async function settings(out) {
     return n;
   };
   jump(relay, "", t("Connection", "الاتصال"));
-  out.append(relay, relayMaker(), jump(await orcaSettings(), "orca", "Orca"), jump(majlisSettings(), "majlis", t("Majlis", "المجلس")), jump(await updatesCard(), "updates", t("Updates", "التحديثات")));
+  out.append(relay, relayMaker(), jump(await orcaSettings(), "orca", "Orca"), jump(bringCard(), "things", t("My projects", "مشاريعي")), jump(majlisSettings(), "majlis", t("Majlis", "المجلس")), jump(await updatesCard(), "updates", t("Updates", "التحديثات")));
   if (!wiz) await loadWizard();
   out.append(
     card(
@@ -2749,12 +2754,15 @@ document.addEventListener("keydown", (e) => {
 });
 applyTheme();
 chrome();
-// Finished setups open on Workspace; anything earlier opens on Get started.
+// Finished setups open on Home; anything earlier opens on Get started.
 act(async () => {
   profile = await rpc("boot");
-  if (!profile.setup) await loadWizard();
+  if (!profile.setup) {
+    await loadWizard();
+    hasFriends = (await rpc("friends").catch(() => [])).length > 0;
+  }
   const asked = profile.open;
-  await show(profile.id && asked in SCREENS ? SCREENS[asked] : wzDone() ? 7 : 0);
+  await show(profile.id && asked in SCREENS && asked !== "home" ? SCREENS[asked] : landing());
   if (asked === "circle") $("#circle-ask")?.focus();
   await dayOfUse();
 });

@@ -285,14 +285,19 @@ async function boardDraft(root, b) {
   let place = b.place?.id ? b.place : null, limit = String(b.limit), name = b.name;
   let orca = null, places = null, open = 0;
   const models = {};
+  // The imported project this draft was started from.
+  const wants = boardWants;
+  boardWants = null;
   const needsOrca = () => lines.some((l) => l.who === "orca");
   const box = cls(el("div"), "bd-draft");
   root.replaceChildren(boardHead(b, pill(t("Draft", "مسودة"), "plain")), box);
   const ask = async (agent) => (models[agent] ??= (await boardCall("models", agent).catch(() => ({}))).models ?? []);
   const reach = async () => {
     if (orca || !needsOrca()) return;
-    [orca, places] = await Promise.all([boardCall("orca"), boardCall("places")]);
+    [orca, places] = await Promise.all([boardCall("orca"), boardCall("places"), THINGS ?? thingsLoad()]);
     if (orca.state !== "ready") return;
+    if (!place && wants) place = places.places?.find((p) => slash(p.path) === slash(wants.path)) ?? null;
+    if (wants) return;
     if (!place && places.places?.length === 1) place = places.places[0];
   };
   /// Kinlink's proposal for a step: the owner's routing table and what is left of the allowance.
@@ -410,11 +415,13 @@ async function boardDraft(root, b) {
       else if (orca.state !== "ready") nodes.push(alertLine(ORCA_TROUBLE()[orca.state], button(t("Look again", "تحقق مجددًا"), async () => { orca = null; await reach(); for (const l of lines) if (l.who === "orca" && !l.agent) await propose(l); draw(); }, "quiet")));
       else {
         const list = places?.places ?? [];
-        const where = select(t("Workspace in Orca", "مساحة العمل في Orca"), [["", "Choose one", "اختر واحدة"], ...list.map((p) => [p.id, `${p.name} (${p.path})`, `${p.name} (${p.path})`])], place?.id ?? "", t("The agents work in this folder.", "يعمل الوكلاء في هذا المجلد."));
+        const where = select(t("Workspace in Orca", "مساحة العمل في Orca"), [["", "Choose one", "اختر واحدة"], ...list.map((p) => { const n = `${reveal(knownAs(p.path)?.name || p.name)} (${reveal(p.path)})`; return [p.id, n, n]; })], place?.id ?? "", t("The agents work in this folder.", "يعمل الوكلاء في هذا المجلد."));
         where.i.onchange = () => (place = list.find((p) => p.id === where.value) ?? null);
         const most = select(t("At the same time", "في الوقت نفسه"), ["1", "2", "3", "4"].map((k) => [k, k, k]), limit, t("More at once uses the allowance faster.", "كلما زاد العدد نفدت الحصة أسرع."));
         most.i.onchange = () => (limit = most.value);
         nodes.push(cls(el("div", where.n, most.n), "grid2"));
+        if (wants && !list.some((p) => slash(p.path) === slash(wants.path)))
+          nodes.push(alertLine(t(["Orca doesn't know “", text(wants.name), "” yet."], ["لا يعرف Orca «", text(wants.name), "» بعد."]), addToOrca(wants, async () => { orca = null; await reach(); draw(); })));
       }
     }
     const list = lines.map((l, i) => {

@@ -236,16 +236,20 @@ pub(super) fn relay_url(v: &str) -> Result<url::Url> {
     );
     Ok(u)
 }
-/// The owner's own choice, made in Settings or by "Make my relay". It stays, whatever becomes of an open pairing.
-pub(super) async fn restart(s: &Shared, args: &[String]) -> Result<Value> {
-    let (relay, pending) = match &args[1..] {
+/// The page's words for a choice, as config.json has it, and an own relay that has to wait.
+pub(super) fn wanted(args: &[String]) -> Result<(String, Option<String>)> {
+    Ok(match args {
         [m] if m == "disabled" || m == "lan" => (m.clone(), None),
         // An own relay chosen before the first pairing waits, as it does when chosen during setup.
         [m, v] if m == "later" => ("disabled".into(), Some(relay_url(v)?.to_string())),
         [m, c] if m == "n0" && c == "opt-in" => (m.clone(), None),
         [m, v] if m == "private" => (format!("self_hosted({})", relay_url(v)?), None),
         _ => bail!("invalid relay"),
-    };
+    })
+}
+/// The owner's own choice, made in Settings or by "Make my relay". It stays, whatever becomes of an open pairing.
+pub(super) async fn restart(s: &Shared, args: &[String]) -> Result<Value> {
+    let (relay, pending) = wanted(&args[1..])?;
     ensure!(!relay.starts_with("self_hosted(") || s.lock().unwrap().peers.values().any(Peer::real), "pair first");
     let ready = pending.is_none();
     switch(s, relay.clone(), pending).await?;
@@ -260,12 +264,15 @@ pub(super) async fn switch(s: &Shared, relay: String, pending: Option<String>) -
     };
     cfg.relay = relay;
     if old != cfg.relay {
-        let ep = wire::bind(
-            &cfg,
-            SecretKey::from_bytes(&storage::key(&home, "identity.key")?),
-            true,
-        )
-        .await?;
+        let key = SecretKey::from_bytes(&storage::key(&home, "identity.key")?);
+        let ep = match wire::bind(&cfg, key.clone(), true).await {
+            // The port may still be in use, also by the connection that is about to end. Any other one does as well.
+            Err(_) if cfg.port != 0 => {
+                cfg.port = 0;
+                wire::bind(&cfg, key, true).await?
+            }
+            ep => ep?,
+        };
         let previous = {
             let mut st = s.lock().unwrap();
             ensure!(st.config.relay == old);

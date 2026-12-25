@@ -2,6 +2,11 @@
 async fn main() -> anyhow::Result<()> {
     kinlink_core::media::probe_child();
     let (home, mut args) = kinlink_core::args()?;
+    #[cfg(all(debug_assertions, windows))]
+    if args.iter().any(|a| a == "--dev-owner") {
+        // In the window this runs beside the service.
+        kinlink_core::board::monitor(&home);
+    }
     if cfg!(debug_assertions) {
         args.retain(|a| a != "--dev-owner");
     }

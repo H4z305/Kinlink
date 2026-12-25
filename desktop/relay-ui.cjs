@@ -152,8 +152,11 @@ function bridge([lang, theme, made]) {
 
     // The host, from the first page to a working connection.
     await load();
-    await choose("relay", "private", "Own relay");
-    await press("Create identity", "إنشاء الهوية");
+    await choose("relay", "n0", "I'll invite");
+    await page.locator(".other-ways > summary").click();
+    effort.clicks.push("Other ways");
+    await choose("way", "private", "Own relay");
+    await press("See what it does first", "اطّلع على التفاصيل أولًا");
     await see("What it creates there", "ما الذي سيُنشأ هناك");
     assert.deepEqual(await calls("host", "token-page"), [], "the browser opens only after a click");
     // Said before anything opens: how far it was tested, what a paid plan changes, and the way by hand.
@@ -190,28 +193,29 @@ function bridge([lang, theme, made]) {
     assert.equal((await page.evaluate(() => clip)).at(-1), "ab".repeat(32) + "." + "cd".repeat(32));
     await snap("6-digits-host");
     assert.equal(await page.locator('#page input[maxlength="96"]').inputValue(), "friend");
+    await see("Accepting also allows this friend on your relay", "القبول يسمح أيضًا لهذا الصديق");
+    assert.deepEqual(await calls("host", "allow"), [], "nobody is let in before the digits are accepted");
     await press("Accept", "قبول");
-    await press("Allow this friend on my relay", "اسمح لهذا الصديق على خادمي");
+    await see("Allowed. Your friend can connect now.", "تم السماح");
     assert.deepEqual(await calls("host", "allow"), [["host", "allow", "7c21".repeat(16)]]);
     const host = effort;
-    assert.deepEqual(host.clicks, ["Own relay", "Create identity", "Make my relay", "Invite a friend", "Accept", "Allow this friend on my relay"]);
+    assert.deepEqual(host.clicks, ["I'll invite", "Other ways", "Own relay", "See what it does first", "Make my relay", "Invite a friend", "Accept"]);
     assert.deepEqual([host.pastes, host.typed], [2, 0]);
 
     // The guest.
     await load();
     await page.evaluate((url) => (fix.via = { mine: null, theirs: { kind: "own", url, local: false }, match: false }), URL_);
-    await choose("relay", "invite", "A friend invites me");
-    await press("Create identity", "إنشاء الهوية");
-    await paste("#page input", "ef".repeat(130));
+    await choose("relay", "invite", "I have an invite");
+    await paste(".reach-ways:not([hidden]) input", "ef".repeat(130));
     assert.deepEqual([...(await calls("redeem")), ...(await calls("join"))], [], "the address is shown first");
-    await press("Use this relay", "استخدم هذا الخادم");
+    await press("Connect the way your friend does", "اتصل بطريقة صديقك");
     assert.equal((await page.evaluate(() => clip)).at(-1), "ab".repeat(130));
     await snap("7-response-guest");
     await paste("#page input", "ab".repeat(32) + "." + "cd".repeat(32));
     await see("Compare these digits aloud", "طابقا هذه الأرقام بصوت مسموع");
     await press("Accept", "قبول");
     await see("Your friend hosts the relay", "صديقك يستضيف الخادم");
-    assert.deepEqual(effort, { clicks: ["A friend invites me", "Create identity", "Use this relay", "Accept"], pastes: 2, typed: 0 });
+    assert.deepEqual(effort, { clicks: ["I have an invite", "Connect the way your friend does", "Accept"], pastes: 2, typed: 0 });
     if (lang === "en" && theme === "light") {
       console.log(`COUNT host ${host.clicks.length} clicks, ${host.pastes} pastes, ${host.typed} typed: ${host.clicks.join(", ")}`);
       console.log(`COUNT guest ${effort.clicks.length} clicks, ${effort.pastes} pastes, ${effort.typed} typed: ${effort.clicks.join(", ")}`);
@@ -219,6 +223,7 @@ function bridge([lang, theme, made]) {
 
     // Two accounts: the owner chooses, and may choose none.
     await load([1, {}]);
+    await page.locator(".other-ways > summary").click();
     await press("Make my relay", "أنشئ خادمي");
     await press("Make my relay", "أنشئ خادمي");
     await paste(secretField, TOKEN);
@@ -268,7 +273,7 @@ function bridge([lang, theme, made]) {
     await snap("settings-offer");
     await page.evaluate(() => show(1));
     await idle();
-    await see("Choose how friends reach you first", "اختر أولًا كيف يصل إليك أصدقاؤك");
+    await see("Use the free relays and make an invite", "استخدم الخوادم المجانية وأنشئ دعوة");
     await load([6, { relay: `self_hosted(${URL_})`, host: madeHost({ old: true }) }]);
     await snap("settings-made", "#relay-settings");
     for (const [task, open, sure, enYes, arYes, done] of [

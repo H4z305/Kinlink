@@ -65,6 +65,10 @@ const hostSaid = (v) =>
   v?.ok ? true : t(...(HOST_WHY[v?.why] || HOST_WHY.silent));
 const hosting = async () =>
   (await rpc("host", "state").catch(() => ({})))?.hosting === true;
+const LOCAL_RELAY = [
+  "Careful: this address is inside a private network, or on this PC itself. A friend in another home can't use such a relay, and a stranger could be trying to reach a device in your home. Cancel unless you know this relay.",
+  "انتبه: هذا العنوان داخل شبكة خاصة أو على هذا الجهاز نفسه. لا يستطيع صديق في منزل آخر استخدام خادم كهذا، وقد يحاول غريب الوصول إلى جهاز في منزلك. ألغِ ما لم تكن تعرف هذا الخادم.",
+];
 const REACH_KIND = { public: "n0", own: "private", lan: "lan" };
 const reachName = (key) => t(...REACH[key].name);
 /// This PC's choice. An own relay counts as soon as it is saved, though it waits for the first pairing.
@@ -122,152 +126,6 @@ function relayGuide(label = t("Host your own relay on Cloudflare", "استضف �
   return { open, text };
 }
 
-/// Setup's version: "a friend invites me", three plain choices and "decide later", none of them picked in advance.
-/// Only a friends' beta, built for one relay, starts on it.
-function reachChoice(builtIn) {
-  const url = relayUrl(),
-    secret = relaySecret(),
-    guide = relayGuide(),
-    sees = cls(
-      el("div", icon("alert", 20), hint(t(...RELAY_SEES))),
-      "warn-box",
-    );
-  if (builtIn) url.i.value = builtIn;
-  const option = (group, value, title, about, on, tag) => {
-    const i = el("input");
-    i.type = "radio";
-    i.name = group;
-    i.value = value;
-    i.checked = on;
-    return cls(
-      el(
-        "label",
-        i,
-        cls(
-          el("span", el("b", title), tag ? [" ", tag] : null),
-          "choice-title",
-        ),
-        el("span", about),
-      ),
-      "choice",
-    );
-  };
-  const group = (legend, ...items) =>
-    cls(
-      el("fieldset", legend, cls(el("div", ...items), "choice-list")),
-      "choices",
-    );
-  const best = pill(t("Recommended", "موصى به"), "good");
-  const set = group(
-    srOnly(
-      el(
-        "legend",
-        t(
-          "How should friends reach this PC?",
-          "كيف يصل أصدقاؤك إلى هذا الجهاز؟",
-        ),
-      ),
-    ),
-    option(
-      "relay",
-      "invite",
-      t("A friend invites me", "صديق يدعوني"),
-      t(
-        "Paste their invite next. It says how the two of you connect, and Kinlink shows you before using it. There's nothing else to choose.",
-        "الصق دعوته في الخطوة التالية. فيها طريقة اتصالكما، ويعرضها لك Kinlink قبل استخدامها. لا تحتاج إلى اختيار شيء آخر.",
-      ),
-      false,
-    ),
-    ...["private", "n0", "lan"].map((k) =>
-      option(
-        "relay",
-        k,
-        reachName(k),
-        t(...REACH[k].about),
-        !!builtIn && k === "private",
-        k === "private" ? best : null,
-      ),
-    ),
-    option(
-      "relay",
-      "disabled",
-      t("Decide later", "أقرّر لاحقًا"),
-      t(...REACH.disabled.about),
-      false,
-    ),
-  );
-  const who = group(
-    el("legend", t("Do you have one?", "هل لديك خادم؟")),
-    option(
-      "host",
-      "make",
-      t("Make one for me", "أنشئ لي واحدًا"),
-      t(
-        "Experimental: not yet tested with the real Cloudflare. Kinlink does it on your own free Cloudflare account. It explains everything first, and nothing happens until you say so.",
-        "تجريبي: لم يُختبر بعد مع Cloudflare نفسها. ينشئه Kinlink في حسابك المجاني لدى Cloudflare. يشرح لك كل شيء أولًا، ولا يحدث شيء حتى توافق.",
-      ),
-      !builtIn,
-    ),
-    option(
-      "host",
-      "me",
-      t("I have one already", "لدي خادم"),
-      t("Enter its address and admin secret.", "أدخل عنوانه ورمزه السري."),
-      !!builtIn,
-    ),
-  );
-  const mine = el("div", url.n, secret.n, actions(guide.open), guide.text);
-  const own = cls(el("div", who, mine), "reach-own");
-  const picked = (n) => n.querySelector("input:checked")?.value || "";
-  const sync = () => {
-    $(".field-error")?.replaceChildren();
-    own.hidden = picked(set) !== "private";
-    mine.hidden = picked(who) !== "me";
-    sees.hidden = !["n0", "private"].includes(picked(set));
-  };
-  set.onchange = who.onchange = sync;
-  sync();
-  return {
-    n: card(
-      t("How should friends reach this PC?", "كيف يصل أصدقاؤك إلى هذا الجهاز؟"),
-      {
-        tone: "relay-details",
-        sub: t(
-          "You and each friend need the same choice. Kinlink contacts nothing until you choose, and you can change it later in Settings.",
-          "تحتاج أنت وكل صديق إلى الاختيار نفسه. لا يتصل Kinlink بأي جهة حتى تختار، ويمكنك تغيير ذلك لاحقًا من الإعدادات.",
-        ),
-      },
-      set,
-      own,
-      sees,
-    ),
-    /// What is still missing, or nothing.
-    problem: () =>
-      picked(set)
-        ? ""
-        : t(
-            "Choose how friends reach this PC, or pick Decide later.",
-            "اختر كيف يصل أصدقاؤك إلى هذا الجهاز، أو اختر «أقرّر لاحقًا».",
-          ),
-    // Without an address yet, nothing is chosen or contacted: the invite brings one, or the new relay does.
-    create: () =>
-      picked(set) === "invite" || (picked(set) === "private" && picked(who) === "make")
-        ? ["disabled", ""]
-        : [picked(set), url.value],
-    /// Where setup goes on: "join" with a friend's invite, "make" a relay, or nothing special.
-    next: () =>
-      picked(set) === "invite" ? "join" : picked(set) === "private" && picked(who) === "make" ? "make" : "",
-    /// Tests and stores the secret, once this PC has an identity the relay can allow.
-    finish: async () => {
-      if (picked(set) !== "private" || picked(who) !== "me" || !secret.value)
-        return "";
-      const said = hostSaid(await rpc("host", "save", url.value, secret.value));
-      secret.i.value = "";
-      return said === true ? "" : said;
-    },
-  };
-}
-
 let relayApproved = "";
 /// A friend's code named another choice. Nothing has been used up yet, so this can still be put right.
 function reachDiffers(d, again) {
@@ -292,12 +150,9 @@ function reachDiffers(d, again) {
             "You and your friend connect in different ways",
             "أنت وصديقك تتصلان بطريقتين مختلفتين",
           )
-        : t(
-            "Your friend has chosen how to connect. You haven't yet",
-            "اختار صديقك طريقة الاتصال، ولم تختر أنت بعد",
-          ),
+        : t("One click, and you connect the way your friend does", "بنقرة واحدة تتصل بالطريقة التي يتصل بها صديقك"),
     { tone: "wait" },
-    facts(
+    !d.mine && theirs !== "private" ? facts([t("Your friend connects through", "يتصل صديقك عبر"), reachName(theirs)]) : facts(
       [
         t("Your friend", "صديقك"),
         [
@@ -313,7 +168,7 @@ function reachDiffers(d, again) {
         ].filter(Boolean),
       ],
     ),
-    hint(
+    !d.mine && theirs !== "private" ? null : hint(
       !d.mine && theirs === "private"
         ? t(
             "Your messages will pass through it, encrypted. Approve it once and there's nothing more to set up.",
@@ -324,8 +179,8 @@ function reachDiffers(d, again) {
             "يمكنكما الإقران، لكن لن تصل أي رسالة. تحتاجان إلى الاختيار نفسه.",
           ),
     ),
-    help(t(...REACH[theirs].about)),
-    theirs === "lan" ? null : help(t(...RELAY_SEES)),
+    d.mine || theirs !== "n0" ? help(t(...REACH[theirs].about)) : null,
+    theirs === "lan" ? null : help(t(...(theirs === "n0" ? PUBLIC_SEES : RELAY_SEES))),
     theirs === "private"
       ? help(
           t(
@@ -339,12 +194,7 @@ function reachDiffers(d, again) {
           el(
             "div",
             icon("alert", 20),
-            hint(
-              t(
-                "Careful: this address is inside a private network, or on this PC itself. A friend in another home can't use such a relay, and a stranger could be trying to reach a device in your home. Cancel unless you know this relay.",
-                "انتبه: هذا العنوان داخل شبكة خاصة أو على هذا الجهاز نفسه. لا يستطيع صديق في منزل آخر استخدام خادم كهذا، وقد يحاول غريب الوصول إلى جهاز في منزلك. ألغِ ما لم تكن تعرف هذا الخادم.",
-              ),
-            ),
+            hint(t(...LOCAL_RELAY)),
           ),
           "warn-box",
         )
@@ -365,9 +215,7 @@ function reachDiffers(d, again) {
     ),
     actions(
       button(
-        theirs === "private"
-          ? t("Use this relay", "استخدم هذا الخادم")
-          : [t("Use: ", "استخدم: "), reachName(theirs)],
+        t("Connect the way your friend does", "اتصل بطريقة صديقك"),
         go,
         "primary",
         [
@@ -398,26 +246,6 @@ const toConnection = async () => {
   await show(6);
   $("#relay-settings")?.scrollIntoView();
 };
-/// Shown above pairing while this PC has no choice.
-const reachMissing = () =>
-  card(
-    t("Choose how friends reach you first", "اختر أولًا كيف يصل إليك أصدقاؤك"),
-    {
-      tone: "wait",
-      sub: t(
-        "If your friend hosts a relay, paste their invite below: it brings the address. Otherwise choose now.",
-        "إن كان صديقك يستضيف خادمًا وسيطًا فالصق دعوته أدناه، فهي تحمل العنوان. وإلا فاختر الآن.",
-      ),
-    },
-    actions(
-      button(t("Choose now", "اختر الآن"), toConnection, "primary"),
-      button(t("Make my relay", "أنشئ خادمي"), async () => {
-        mkResume((await rpc("host", "state")).made);
-        if (!mk.phase) mk = { phase: "offer", task: "make" };
-        await show(1);
-      }),
-    ),
-  );
 /// What an invite says about this PC, for the person about to send it.
 const reachInInvite = () =>
   ({
@@ -456,20 +284,16 @@ const reachWarning = (f) =>
               t(".", "»."),
             ]),
             actions(
-              button(
-                t("Connection settings", "إعدادات الاتصال"),
-                toConnection,
-                "quiet",
-              ),
+              button(t("Fix connection", "إصلاح الاتصال"), () => fixWay(f), "primary"),
             ),
           ),
         ),
         "warn-box",
       )
     : null;
-/// The host's one click after the digits matched. The friend's code already carried their ID.
-function allowOnRelay(id, tone = "primary") {
-  const note = help("");
+/// The host lets a friend in: along with Accept, and again from here when that failed.
+function allowOnRelay(id, tone = "primary", said) {
+  const note = help(said === true ? t("Allowed. Your friend can connect now.", "تم السماح، ويستطيع صديقك الاتصال الآن.") : said || "");
   const go = button(
     t("Allow this friend on my relay", "اسمح لهذا الصديق على خادمي"),
     async () => {
@@ -487,6 +311,7 @@ function allowOnRelay(id, tone = "primary") {
     tone,
     HOST_WHY.silent,
   );
+  go.disabled = said === true;
   return el("div", actions(go), note);
 }
 /// Asked after a friend was removed. Leaving them on the list would let them keep using the relay.

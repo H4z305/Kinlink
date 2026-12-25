@@ -15,8 +15,8 @@ const TE = {
     "تعذّر تشغيل الصديق التجريبي. أغلق نسخ Kinlink الأخرى ثم حاول مرة أخرى.",
   ],
   pair: [
-    "Pairing didn't finish. The 90 seconds may have run out or the digits differed. Start the pairing step again.",
-    "لم يكتمل الإقران. ربما انتهت مهلة 90 ثانية أو اختلفت الأرقام. ابدأ خطوة الإقران من جديد.",
+    "Pairing didn't finish. The 5 minutes may have run out or the digits differed. Start the pairing step again.",
+    "لم يكتمل الإقران. ربما انتهت مهلة 5 دقائق أو اختلفت الأرقام. ابدأ خطوة الإقران من جديد.",
   ],
   ping: [
     "No answer from the practice friend. Try again, or skip the tour and start it later.",

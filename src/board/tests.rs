@@ -355,3 +355,15 @@ fn friends_hear_of_it_only_when_the_owner_says_so() {
     s.heard_of_tools("peer", None);
     assert_eq!(s.looks["peer"].view()["works"], Value::Null);
 }
+/// What "My projects" asks Orca: names and folders on this PC, and nothing that isn't one.
+#[test]
+fn orca_gives_only_names_and_folders_of_this_pc() {
+    let w = World::new();
+    let all = orca::orca_folders().unwrap();
+    assert_eq!(all.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(), ["Garden", "Notes · spring"], "{all:?}");
+    assert!(all.iter().all(|(_, p)| Path::new(p).is_absolute() && !p.contains('/')));
+    assert_eq!((orca::open_in_orca(&all[1].1), orca::open_in_orca(&all[0].1), orca::open_in_orca("C:\\nowhere")), ("open", "sidebar", "unknown"));
+    assert_eq!(orca::add_to_orca(&all[0].1), "added");
+    let calls: Vec<String> = w.calls().iter().map(|c| c.to_string()).collect();
+    assert!(calls.iter().any(|c| c.contains("activate") && c.contains("id:repo-1::")), "{calls:?}");
+}

@@ -21,6 +21,7 @@ pub mod media;
 pub mod github;
 pub mod ipc;
 pub mod mcp;
+mod knock;
 mod names;
 mod pair;
 pub mod host;
@@ -33,6 +34,7 @@ mod review;
 mod bundle;
 mod calendar;
 mod prayer;
+pub mod things;
 mod tile;
 #[cfg(windows)]
 pub mod sandbox;
@@ -40,6 +42,7 @@ mod settings;
 mod shelf;
 mod social;
 mod storage;
+mod switch;
 pub mod suggest;
 pub mod telegram;
 pub mod update;
@@ -224,6 +227,16 @@ impl State {
     fn revoke(&mut self, name: &str, notice: Option<&String>, delete: bool) -> Result<Value> {
         let id = self.resolve(name)?;
         let mut p = self.peers[&id].clone();
+        // Nothing was ever exchanged with this one, so there is nothing to block. The two may simply try again.
+        let shared: u64 = self.store.db.query_row("SELECT count(*) FROM projects WHERE peer=?", [&id], |r| r.get(0))?;
+        if notice.is_none() && p.real() && !p.social.met() && shared == 0 {
+            self.store.forget(&id)?;
+            self.store.record("pairing given up", &id)?;
+            self.peers.remove(&id);
+            self.looks.remove(&id);
+            self.links.retain(|_, c| c.remote_id().to_string() != id || { c.close(0u32.into(), b""); false });
+            return Ok(json!({"revoked":id,"closed":0}));
+        }
         if let Some(secret) = notice {
             ensure!(
                 p.commit == pair::commitment(&id, &self.id, &p.epoch, secret),
@@ -306,12 +319,14 @@ impl State {
                 let active = self.peers.iter().filter(|(_, p)| p.real());
                 let friends = active.map(|(id, p)| {
                     let snoozed = (p.snoozed_until > now()).then_some(p.snoozed_until);
-                    Ok(json!({"id":id,"alias":p.alias,"trust":p.trust,"online":self.online(id),"look":self.looks.get(id).map(standing::Look::view),"asked":p.asked > 0,"paused":self.store.paused(id)?,"manual":self.store.manual(id)?,
+                    Ok(json!({"id":id,"alias":p.alias,"trust":p.trust,"online":self.online(id),"met":p.social.met(),"look":self.looks.get(id).map(standing::Look::view),"asked":p.asked > 0,"paused":self.store.paused(id)?,"manual":self.store.manual(id)?,
                         "snoozedUntil":snoozed,"activity":self.store.activity(id)?,"via":p.via.as_ref().map(reach::Via::kind),"reach":self.may_reach(id)}))
                 });
                 Ok(Value::Array(friends.collect::<Result<_>>()?))
             }
             "via" if a.len() == 2 => self.read_via(&a[1]),
+            "pairing" if a.len() == 1 => Ok(self.pairing()),
+            "switch" => self.switch_command(&a[1..]),
             "peers" => Ok(serde_json::to_value(&self.peers)?),
             "revoke" if a.len() == 4 && a[2] == "projects" && matches!(a[3].as_str(), "keep" | "delete") => {
                 self.revoke(&a[1], None, a[3] == "delete")
@@ -348,6 +363,14 @@ async fn command(ep: &Endpoint, s: &Shared, a: Vec<String>) -> Result<Value> {
     if a.len() == 2 && a[0] == "join" {
         return reach::join(s, a[1].strip_prefix("kinlink://invite/").unwrap_or(&a[1])).await;
     }
+    if a == ["knock"] {
+        let said = knock::window(ep, s).await;
+        reach::settle(s).await;
+        return said;
+    }
+    if a.len() == 3 && a[0] == "switch" && matches!(a[1].as_str(), "use" | "follow") {
+        return switch::apply(s, &a[1], &a[2]).await;
+    }
     // A new invite ends the exchange before it, and with it a choice that came from there.
     if a[0] == "invite" && s.lock().unwrap().choice_on_trial() {
         s.lock().unwrap().pair = Default::default();
@@ -372,10 +395,18 @@ async fn command(ep: &Endpoint, s: &Shared, a: Vec<String>) -> Result<Value> {
     if matches!(a[0].as_str(), "look" | "test" | "ask-trust") && a.len() == 2 {
         return standing::window(ep, s, &a).await;
     }
-    // A majlis starts only from the window. Tests of two separate programs have no window.
-    if cfg!(debug_assertions) && a[0] == "majlis" && s.lock().unwrap().dev_owner {
+    // These belong to the window alone. Tests of two separate programs have no window.
+    if cfg!(debug_assertions) && matches!(a[0].as_str(), "majlis" | "project" | "board" | "things") && s.lock().unwrap().dev_owner {
         let home = s.lock().unwrap().home.clone();
-        return Box::pin(majlis::window(&home, &a[1..])).await;
+        return match a[0].as_str() {
+            "majlis" => Box::pin(majlis::window(&home, &a[1..])).await,
+            "project" => Box::pin(project::window(&home, &a[1..])).await,
+            "things" => Box::pin(things::window(&home, &a[1..])).await,
+            #[cfg(windows)]
+            _ => Box::pin(board::window(&home, &a[1..])).await,
+            #[cfg(not(windows))]
+            _ => bail!("invalid command"),
+        };
     }
     if matches!(
         a[0].as_str(),
@@ -580,7 +611,8 @@ pub async fn run(home: &Path, n0: bool, unpaired_relay: bool) -> Result<()> {
                     continue;
                 }
                 tokio::spawn(async move {
-                    if let Ok(c) = incoming.await { let _ = wire::serve(c, s, from).await; }
+                    let Ok(c) = incoming.await else { return };
+                    let _ = if c.alpn() == wire::PAIR { knock::serve(c, s).await } else { wire::serve(c, s, from).await };
                 });
             },
             _ = stop.notified() => break,

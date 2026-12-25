@@ -8,6 +8,8 @@ use std::{
     path::{Path, PathBuf},
 };
 mod health;
+/// Folders that no search opens.
+pub fn excluded(name: &str) -> bool { local::excluded(name) }
 mod local;
 mod plan;
 pub use plan::portable;

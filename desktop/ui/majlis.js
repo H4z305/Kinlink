@@ -334,6 +334,11 @@ async function startFlow() {
     });
     ws.i.maxLength = 128;
     ws.i.value = st.workspace || "";
+    // The owner's own projects, to choose from. Their friend learns the one name that is signed.
+    const mine = el("datalist", ...(THINGS ?? (await thingsLoad())).things.filter((x) => x.kind === "project").slice(0, 200).map((x) => Object.assign(el("option"), { value: [...x.name].slice(0, 120).join("") })));
+    mine.id = "my-projects";
+    ws.i.setAttribute("list", mine.id);
+    ws.n.append(mine);
     const chips = SPANS.map(([v, en, a]) => {
       const input = el("input");
       Object.assign(input, { type: "radio", name: "mj-span", value: v, checked: v === st.minutes });

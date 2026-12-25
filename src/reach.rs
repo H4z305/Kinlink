@@ -32,7 +32,7 @@ pub(crate) fn lan_bind() -> Ipv4Addr {
 }
 /// True when a relay address points into a private network or at this PC itself. An honest invite rarely does.
 /// A public name can still resolve to such an address; the page cannot see that, and says to ask the friend.
-fn inside(url: &str) -> bool {
+pub(crate) fn inside(url: &str) -> bool {
     let Ok(u) = url::Url::parse(url) else { return true };
     match u.host() {
         Some(url::Host::Ipv4(a)) => {
@@ -77,7 +77,7 @@ impl Via {
             _ => self.kind() == other.kind(),
         }
     }
-    fn view(&self) -> Value {
+    pub(crate) fn view(&self) -> Value {
         let url = if let Self::Own(u) = self { Some(u) } else { None };
         json!({"kind":self.kind(),"url":url,"local":url.is_some_and(|u| inside(u))})
     }
@@ -96,7 +96,11 @@ impl State {
         if let Ok(url) = std::fs::read_to_string(self.home.join("pending-relay")) {
             return Some(Via::Own(url));
         }
-        match self.config.relay.as_str() {
+        self.via_of(&self.config.relay)
+    }
+    /// The same for a choice in the words of config.json.
+    pub(crate) fn via_of(&self, relay: &str) -> Option<Via> {
+        match relay {
             "disabled" => None,
             "n0" => Some(Via::Public),
             "lan" => Some(Via::Lan(self.lan_ips())),
@@ -251,13 +255,17 @@ impl State {
             std::fs::rename(tmp, self.home.join(BEFORE))?;
             self.trial.before = Some(before);
         }
-        Ok(Some(match theirs {
+        Ok(Some(self.config_for(theirs)))
+    }
+    /// What `settings::switch` needs to take up a way of connecting.
+    pub(crate) fn config_for(&self, via: Via) -> (String, Option<String>) {
+        match via {
             Via::Public => ("n0".into(), None),
             Via::Lan(_) => ("lan".into(), None),
             // Before the first pairing it waits, as an own relay always does.
             Via::Own(u) if self.peers.values().any(Peer::real) => (format!("self_hosted({u})"), None),
             Via::Own(u) => ("disabled".into(), Some(u)),
-        }))
+        }
     }
 }
 /// Whatever happens to the request, the next one can start.

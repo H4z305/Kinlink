@@ -65,6 +65,10 @@ impl History {
             ..Default::default()
         }
     }
+    /// Whether a message has ever gone each way with this friend. False means that the pairing isn't finished.
+    pub fn met(&self) -> bool {
+        self.seen > 0
+    }
 }
 #[derive(Default)]
 pub(super) struct Runtime {

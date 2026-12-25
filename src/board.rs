@@ -11,6 +11,7 @@ mod orca;
 pub(crate) use engine::draft_step;
 pub use engine::{from_spec, monitor, window};
 pub use orca::desk;
+pub(crate) use orca::{add_to_orca, open_in_orca, orca_folders, plain, run_child};
 
 pub(super) const STEPS: usize = 24;
 const BOARDS: usize = 64;

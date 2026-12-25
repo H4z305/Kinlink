@@ -60,6 +60,12 @@ pub(super) fn claude_program() -> Option<PathBuf> {
     let dirs = places(&[("USERPROFILE", ".local/bin"), ("APPDATA", "npm"), ("LOCALAPPDATA", "Microsoft/WinGet/Links")]);
     dirs.iter().flat_map(|d| [d.join("claude.exe"), d.join("claude.cmd")]).find(|p| p.is_file())
 }
+/// A program on the PATH, never one that lies in the folder Kinlink happens to run in.
+#[cfg(windows)]
+pub(super) fn on_path(name: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path).filter(|d| d.is_absolute()).map(|d| d.join(name)).find(|p| p.is_file())
+}
 #[cfg(windows)]
 pub(super) fn orca_program() -> Option<PathBuf> {
     places(&[("LOCALAPPDATA", "Programs/orca/resources/bin")]).iter().map(|d| d.join("orca.exe")).find(|p| p.is_file())

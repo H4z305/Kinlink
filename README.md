@@ -23,10 +23,14 @@ It is not a chat app, a remote desktop, or a way to use someone else's AI subscr
 - **Plan together** in a majlis, a timed session that both of you sign, and keep shared **projects** with one owner for each task. A project a friend starts waits until you accept it.
 - **Put agreed steps on a board**: what comes first, who does it, how far it is. Agents in your [Orca](https://orca.dev/) can do the steps you approved, you can do them by hand, and a friend does theirs on their own PC. Orca is optional.
 - **Approve from your phone** through your own Telegram bot, if you want to. [Think about who can unlock it](SECURITY.md#what-it-does-not-protect).
-- **Connect your AI tools** through a local MCP server. They can search and draft. Only you can send. Of a friend's answer they get the numbers in the list, not the words.
+- **See all your AIs in one place.** *My AIs* finds Claude Code, Codex, Gemini CLI, Antigravity, OpenCode, Hermes, DeepSeek Harness, Copilot, Ollama, LM Studio and others, and says honestly what is ready, what needs a sign-in and what can't be used from outside. Looking starts none of them.
+- **Connect them all to Kinlink** through a local MCP server. You see each exact change, approve once, and can undo each. They can search and draft. Only you can send. Of a friend's answer they get the numbers in the list, not the words.
+- **Give an AI work** in a folder and answer its questions in Kinlink, or ask a model on your own PC for an answer or a draft.
 - **Review before you trust**: a friend's skill lands in quarantine, with risky lines flagged.
 
 ![Home: what waits for you, what is running, your projects and your friends](docs/screenshots/home.png)
+
+![My AIs: what is ready, and what needs a sign-in](docs/screenshots/ais.png)
 
 | | |
 |---|---|
@@ -37,11 +41,11 @@ It is not a chat app, a remote desktop, or a way to use someone else's AI subscr
 
 You need Windows 10 or 11 (64-bit). The installer needs no administrator rights.
 
-1. Download `Kinlink-0.9.0-setup.exe` and `SHA256SUMS.txt` from the [latest release](https://github.com/H4z305/Kinlink/releases/latest).
+1. Download `Kinlink-0.10.0-setup.exe` and `SHA256SUMS.txt` from the [latest release](https://github.com/H4z305/Kinlink/releases/latest).
 2. Check the download. In PowerShell:
 
    ```powershell
-   (Get-FileHash "$HOME\Downloads\Kinlink-0.9.0-setup.exe" -Algorithm SHA256).Hash
+   (Get-FileHash "$HOME\Downloads\Kinlink-0.10.0-setup.exe" -Algorithm SHA256).Hash
    ```
 
    The result must equal the line in `SHA256SUMS.txt`. Capital and small letters don't matter.
@@ -97,6 +101,8 @@ Kinlink keeps an encrypted history on your PC. You choose for how long.
 | Cloudflare (`api.cloudflare.com`) | Only while it makes, updates or removes your relay, after you pasted a token for it |
 | GitHub, for one small file | Once a day, after you chose how friends reach you. Turn it off in **Settings > Updates**. |
 | Your friends | While you look at Friends, at signing a majlis, or at Doctor & quota, to see who is there. Also to deliver an invitation or a cancellation that is still waiting. |
+| An AI you try, or give work under Workers | Only when you press the button. It runs with its own sign-in and contacts its own makers. |
+| Ollama or LM Studio on this PC | When you open My AIs or Workers, to list the models, and when you ask one. The address is this PC, never another. |
 | Codex, if it is installed | When you open Doctor & quota. Kinlink starts your own Codex for a few seconds to read your limits. Codex contacts OpenAI with its own sign-in. |
 | Orca, if you said you work with it | While a board with Orca steps runs, and when you open its settings or edit such a board. Kinlink talks to the Orca on this PC only. The agents it starts there use your accounts. If a step is for Codex, Kinlink reads your limits again first. |
 | GitHub, for the installer | When you press Install update |
@@ -120,7 +126,7 @@ Once a day Kinlink reads the latest release number on GitHub, unless you turn th
 - The public relays are a free service by another company. They can be slow, change or stop.
 - On the same network, Kinlink may lose a friend whose address changed. It finds them again when they contact you.
 - A program that already runs under your Windows account can read what you can read, Kinlink's data included.
-- **AI agents work outside the sandbox.** The optional sandbox runs only commands that you wrote and approved one by one. An agent you start under Workers runs as you, with your files, accounts and internet. With Claude's own program, Kinlink asks you before every tool. With other agents it can't promise that, and says so before you start one. **Agents on a board run in Orca**, under Orca's own settings for permissions.
+- **AI agents work outside the sandbox.** The optional sandbox runs only commands that you wrote and approved one by one. An agent you start under Workers runs as you, with your files, accounts and internet. With Claude's own program, Kinlink asks you before every tool. Codex and agents that speak ACP read by themselves and are meant to ask before they change something. If one doesn't, Kinlink stops it right after. An agent in a plain terminal asks nothing. The page says which it is before you start one. **Agents on a board run in Orca**, under Orca's own settings for permissions.
 - Some features need other software: AI tools for workers, WSL 2 for the sandbox, whisper.cpp for voice notes, GitHub's `gh` for pull requests.
 
 ## Build it yourself
@@ -155,20 +161,21 @@ Licence: [Apache License 2.0](LICENSE), with [NOTICE](NOTICE). It does not cover
 - **التخطيط معًا** في المجلس، وهو جلسة محددة الوقت يوقّعها الطرفان، و**مشاريع** مشتركة لكل مهمة فيها مسؤول واحد. والمشروع الذي يبدؤه صديقك ينتظر حتى تقبله.
 - **لوحة للخطوات المتفق عليها**: ما الذي يأتي أولًا، ومن ينفّذه، وأين وصل. ينجز وكلاؤك في [Orca](https://orca.dev/) الخطوات التي اعتمدتها، أو تنجزها بنفسك، وينجز صديقك خطواته على جهازه. وOrca اختياري.
 - **الموافقة من جوالك** عبر بوت تيليجرام خاص بك، إن أردت.
-- **ربط أدواتك الذكية** عبر خادم MCP محلي. تستطيع البحث وكتابة المسودات، والإرسال لك وحدك. ولا يصلها من جواب صديقك إلا أرقام النتائج دون كلماته.
+- **كل أدواتك الذكية في مكان واحد.** تجد صفحة «أدواتي الذكية» Claude Code وCodex وGemini وOpenCode وOllama وغيرها، وتبيّن بصدق ما هو جاهز وما يحتاج تسجيل دخول وما لا يمكن استخدامه من الخارج. البحث لا يشغّل أيًا منها.
+- **ربطها كلها** عبر خادم MCP محلي. ترى كل تغيير كما هو وتوافق مرة واحدة وتستطيع التراجع عن كل منها. تستطيع البحث وكتابة المسودات، والإرسال لك وحدك. ولا يصلها من جواب صديقك إلا أرقام النتائج دون كلماته.
 - **المراجعة قبل الثقة**: تدخل مهارة صديقك إلى الحجر، وتُعلَّم أسطرها الخطرة.
 
 ### التثبيت
 
 تحتاج إلى Windows 10 أو 11 بمعمارية 64 بت. لا يحتاج المثبّت إلى صلاحيات المسؤول.
 
-1. نزّل `Kinlink-0.9.0-setup.exe` و`SHA256SUMS.txt` من [أحدث إصدار](https://github.com/H4z305/Kinlink/releases/latest).
+1. نزّل `Kinlink-0.10.0-setup.exe` و`SHA256SUMS.txt` من [أحدث إصدار](https://github.com/H4z305/Kinlink/releases/latest).
 2. تحقّق من الملف في PowerShell، ويجب أن تطابق النتيجة السطر الموجود في `SHA256SUMS.txt`:
 
 <div dir="ltr">
 
 ```powershell
-(Get-FileHash "$HOME\Downloads\Kinlink-0.9.0-setup.exe" -Algorithm SHA256).Hash
+(Get-FileHash "$HOME\Downloads\Kinlink-0.10.0-setup.exe" -Algorithm SHA256).Hash
 ```
 
 </div>
@@ -202,6 +209,7 @@ Licence: [Apache License 2.0](LICENSE), with [NOTICE](NOTICE). It does not cover
 - **تيليجرام**، إن ربطت بوتًا، يرى إشعاراته والأزرار التي تضغطها وكل ما ترسله إلى البوت، ومنه الملاحظات الصوتية.
 - **GitHub** يرى عنوان IP. يقرأ Kinlink منه ملفًا صغيرًا مرة كل يوم لمعرفة أحدث إصدار، ويمكنك إيقاف ذلك من **الإعدادات > التحديثات**.
 - **أصدقاؤك** يتصل بهم Kinlink أثناء فتحك صفحة الأصدقاء أو توقيع مجلس أو صفحة الفحص، ليعرف من هو متصل، وكذلك لإيصال دعوة أو إلغاء ما زال بالانتظار.
+- **أي أداة ذكية تجرّبها أو تكلّفها بعمل**: عند ضغطك الزر فقط، وتتصل بصانعها بتسجيل دخولها الخاص. أما Ollama وLM Studio فعلى هذا الجهاز وحده.
 - **Codex** إن كان مثبتًا: عند فتح صفحة الفحص والاستهلاك يشغّل Kinlink نسختك لثوانٍ ليقرأ حدودك، ويتصل Codex بشركة OpenAI بتسجيل دخوله الخاص. لا يقرأ Kinlink رمز الدخول ولا ينسخه.
 - **Orca** إن ذكرت أنك تعمل معه: يتحدث Kinlink مع نسختك على هذا الجهاز فقط، أثناء عمل لوحة فيها خطوات له أو تعديلها أو فتح إعداداته. ويستخدم الوكلاء الذين يبدأهم هناك حساباتك.
 - **Cloudflare** يتصل بها Kinlink فقط أثناء إنشاء خادمك أو تحديثه أو إزالته، بعد أن تلصق رمزًا لذلك.
@@ -219,7 +227,7 @@ Licence: [Apache License 2.0](LICENSE), with [NOTICE](NOTICE). It does not cover
 - الخوادم العامة خدمة مجانية من شركة أخرى، وقد تبطؤ أو تتغير أو تتوقف.
 - على الشبكة نفسها قد يفقد Kinlink صديقًا تغيّر عنوانه، ويجده مجددًا عندما يتصل بك.
 - أي برنامج يعمل بحسابك في Windows يستطيع قراءة ما تقرؤه، ومنه بيانات Kinlink.
-- **تعمل الوكلاء الذكية خارج البيئة المعزولة.** لا تشغّل هذه البيئة الاختيارية إلا أوامر كتبتها ووافقت عليها واحدًا واحدًا. أما الوكيل الذي تشغّله من صفحة العمّال فيعمل باسمك، بملفاتك وحساباتك واتصالك بالإنترنت. مع برنامج Claude نفسه يسألك Kinlink قبل كل أداة، ولا يستطيع ضمان ذلك مع غيره، ويخبرك بهذا قبل التشغيل. أما **وكلاء اللوحات فيعملون في Orca** وفق إعدادات الأذونات فيه.
+- **تعمل الوكلاء الذكية خارج البيئة المعزولة.** لا تشغّل هذه البيئة الاختيارية إلا أوامر كتبتها ووافقت عليها واحدًا واحدًا. أما الوكيل الذي تشغّله من صفحة العمّال فيعمل باسمك، بملفاتك وحساباتك واتصالك بالإنترنت. مع برنامج Claude نفسه يسألك Kinlink قبل كل أداة. أما Codex والوكلاء الذين يستخدمون ACP فيقرؤون بأنفسهم ويُفترض أن يسألوا قبل أي تغيير، وإن لم يفعل أحدهم أوقفه Kinlink بعده مباشرة. ولا يسأل الوكيل في الطرفية عن شيء. وتخبرك الصفحة بذلك قبل التشغيل. أما **وكلاء اللوحات فيعملون في Orca** وفق إعدادات الأذونات فيه.
 - **«أنشئ خادمي» ميزة تجريبية.** اختُبرت مع بديل يحاكي Cloudflare، ولم تُختبر بعد مع Cloudflare نفسها. إن توقفت فلن تفقد شيئًا مما لديك، ويمكنك [إعداد خادم يدويًا](docs/cloudflare-relay.ar.md#الإعداد-اليدوي) أو استخدام شبكة Wi-Fi نفسها.
 - لخطة Cloudflare المجانية حد يومي، وعند نفاده يتوقف خادمك حتى اليوم التالي. ويستطيع شخص واحد يعرف العنوان استهلاكه، فلا تشاركه إلا مع أصدقائك. **أما في الخطة المدفوعة فلا يتوقف الخادم، وقد تكلفك هذه الطلبات مالًا.** استخدم حسابًا مجانيًا، أو عيّن حدًا للإنفاق في Cloudflare.
 - تحتاج بعض الميزات إلى برامج أخرى: أدوات ذكية للعمّال، وWSL 2 للبيئة المعزولة، وwhisper.cpp للملاحظات الصوتية، و`gh` لطلبات الدمج.

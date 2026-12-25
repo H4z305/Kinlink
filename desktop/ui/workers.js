@@ -47,6 +47,7 @@ const baseName = (p) =>
     .filter(Boolean)
     .pop() || String(p ?? "");
 function agentName(a) {
+  if (a.name) return a.name;
   const s = baseName(a.cli).replace(/\.exe$/i, "");
   return NAMES[s.toLowerCase()] || s;
 }
@@ -54,16 +55,28 @@ const KIND = {
   ACP: ["ACP", "ACP"],
   Claude: ["Native", "مباشر"],
   PTY: ["Terminal", "طرفية"],
+  Codex: ["Native", "مباشر"],
+  Local: ["On this PC", "على هذا الجهاز"],
 };
 const KIND_LONG = {
-  ACP: ["Through its ACP adapter", "عبر محوّل ACP"],
-  Claude: ["Claude's own stream", "عبر واجهة Claude المباشرة"],
-  PTY: ["Manual terminal", "طرفية يدوية"],
+  ACP: ["Asks you before it changes anything", "يسألك قبل أي تغيير"],
+  Claude: ["Asks you before every tool", "يسألك قبل كل أداة"],
+  Codex: ["Asks you before it changes anything", "يسألك قبل أي تغيير"],
+  Local: ["Answers and drafts, no tools", "إجابات ومسودات بلا أدوات"],
+  PTY: ["Its own terminal, asks nothing here", "طرفيته الخاصة، ولا يسأل هنا"],
 };
 const KIND_NOTE = {
   ACP: [
-    "Kinlink can't promise to ask you before every action. This agent follows its own settings on this PC, and does without asking what they allow. Kinlink shows its messages and passes on the questions it does ask. Your account and billing apply.",
-    "لا يضمن Kinlink أن يسألك قبل كل إجراء. يتبع هذا الوكيل إعداداته على هذا الجهاز، وينفّذ ما تسمح به دون سؤال. يعرض Kinlink رسائله وينقل إليك ما يسأل عنه فقط. يُستخدم حسابك وقد تُطبَّق رسوم.",
+    "It reads and searches files without asking. Before it changes a file, runs a program or goes online it is meant to ask, and Kinlink shows you the question. It decides by its own settings when to ask. If it does such a thing without a question, Kinlink stops it right after and tells you, but that one thing has then happened. Your account and billing apply.",
+    "يقرأ الملفات ويبحث فيها دون سؤال. وقبل تغيير ملف أو تشغيل برنامج أو استخدام الإنترنت يُفترض أن يسأل، فيعرض لك Kinlink السؤال. وهو يقرر حسب إعداداته متى يسأل. وإن فعل شيئًا من ذلك دون سؤال أوقفه Kinlink بعده مباشرة وأخبرك، لكن ذلك الشيء يكون قد حدث. يُستخدم حسابك وقد تُطبَّق رسوم.",
+  ],
+  Codex: [
+    "Codex looks around without asking, in a sandbox that can't write. It asks you here before every change to a file and before any other command. If one of the MCP tools in your own Codex settings starts, Kinlink stops the worker, because Codex may not ask about those. Your account and billing apply.",
+    "يتصفح Codex الملفات دون سؤال داخل بيئة لا تستطيع الكتابة. ويسألك هنا قبل كل تغيير في ملف وقبل أي أمر آخر. وإن بدأت إحدى أدوات MCP في إعدادات Codex الخاصة بك أوقف Kinlink العامل، لأن Codex قد لا يسأل عنها. يُستخدم حسابك وقد تُطبَّق رسوم.",
+  ],
+  Local: [
+    "It answers from a model on this PC. Nothing leaves this PC, and it gets no tools, files or folder. Smaller models are often wrong, so read the answer before you use it.",
+    "يجيب من نموذج على هذا الجهاز. لا يخرج شيء من الجهاز، ولا يحصل على أدوات أو ملفات أو مجلد. تخطئ النماذج الصغيرة كثيرًا، فاقرأ الإجابة قبل استخدامها.",
   ],
   Claude: [
     "Kinlink asks you before each tool Claude wants to use, reading files included. For this, your own Claude settings, hooks and MCP servers are left out. Your sign-in stays, unless it is kept in those settings. If a rule of your organisation lets a tool run unasked, Kinlink stops the worker right after it. Up to 5 turns with a $1 budget setting; actual spend can go over it.",
@@ -441,8 +454,8 @@ function transcript(w) {
         line(
           "alert",
           t(
-            "Stopped: Claude was set to use a tool, or used one, without asking you here. A rule on this PC allows it. Check what changed in the folder.",
-            "أُوقف: كان Claude سيستخدم أداة أو استخدمها دون أن يسألك هنا، لأن قاعدة على هذا الجهاز تسمح بذلك. راجع ما تغيّر في المجلد.",
+            `Stopped: ${name} was set to use a tool, or used one, without asking you here. Its settings or a rule on this PC allow it. Check what changed in the folder.`,
+            `أُوقف: كان ${name} سيستخدم أداة أو استخدمها دون أن يسألك هنا، لأن إعداداته أو قاعدة على هذا الجهاز تسمح بذلك. راجع ما تغيّر في المجلد.`,
           ),
           e.at,
           "bad",
@@ -477,6 +490,7 @@ function transcript(w) {
     ],
   }[w.status];
   if (END) nodes.push(quiet(t(...END)));
+  if (w.status === "failed" && w.why !== "unasked" && TRY_WHY[w.why]) nodes.push(quiet(t(...TRY_WHY[w.why])));
   else if (w.pending) nodes.push(quiet(t("Waiting for your answer below.", "بانتظار إجابتك أدناه.")));
   else nodes.push(cls(spinner(t(`${name} is working…`, `يعمل ${name}…`)), "row wk-working"));
   return nodes;
@@ -811,9 +825,26 @@ function sideList(all, open, choose) {
 }
 
 /* Quota advice */
-function adviceView(q) {
-  const a = q.advice,
-    [aen, aar, tone] = ACTIONS[a.action] || [a.action, a.action, ""];
+/// What is left of the allowance decides what fits: go, less effort, or a lighter one.
+const poolOf = (q, id) => (["claude", "codex"].includes(id) ? q?.pools?.[id] : null);
+const actionOf = (q, id) => ({ CRITICAL: "stop_pool", RED: "blocked_step_down", AMBER: "dial_effort" })[poolOf(q, id)?.band] ?? "go";
+function adviceView(q, use) {
+  const a = q.advice, route = q.route;
+  if (route) {
+    const p = poolOf(q, route.agent), why = {
+      table: t("Your routing table names it for everyday work.", "يسميه جدول التوجيه لديك للعمل اليومي."),
+      tight: t("Its allowance is tight, and nothing else is ready.", "حصته ضيقة، ولا يوجد غيره جاهز."),
+      allowance: t("The one in your routing table has little allowance left.", "تبقّى القليل من حصة الأداة المذكورة في جدول التوجيه."),
+      table_missing: t("The one in your routing table isn't ready on this PC.", "الأداة المذكورة في جدول التوجيه غير جاهزة على هذا الجهاز."),
+    }[route.why];
+    return cls(el("div",
+      route.agent
+        ? row(el("strong", t("Suggested route", "المسار المقترح")), el("b", ltr(route.name)), p ? band(p.band || "UNKNOWN") : pill(t("Allowance not readable", "الحصة غير مقروءة")), use)
+        : el("strong", t("No agent has allowance left right now.", "لا يوجد وكيل لديه حصة متبقية الآن.")),
+      help([route.agent ? why : "", " ", t("Advice only: nothing is reserved.", "توصية فقط ولا يُحجز شيء.")]),
+    ), "wk-advice");
+  }
+  const [aen, aar, tone] = ACTIONS[a.action] || [a.action, a.action, ""];
   return cls(
     el(
       "div",
@@ -879,7 +910,9 @@ function composer(agents, started) {
       r.value = String(i);
       return r;
     });
-  (radios[f.agent] || radios[0]).checked = true;
+  const wanted = agents.findIndex((a) => a.id === WK.want);
+  WK.want = null;
+  (radios[wanted] || radios[f.agent] || radios[Math.max(0, agents.findIndex((a) => a.state === "ready" && a.kind !== "Local"))]).checked = true;
   const picker = cls(
     el(
       "div",
@@ -888,7 +921,7 @@ function composer(agents, started) {
           el(
             "label",
             radios[i],
-            el("span", el("strong", agentName(a)), el("span", t(...(KIND_LONG[a.kind] || [a.kind, a.kind])))),
+            el("span", el("strong", agentName(a)), el("span", t(...(KIND_LONG[a.kind] || [a.kind, a.kind]))), a.state === "signin" ? cls(el("span", t("Needs sign-in", "يحتاج تسجيل دخول")), "wk-signin") : null),
           ),
           "wk-agent",
         ),
@@ -919,7 +952,11 @@ function composer(agents, started) {
     ),
   );
   trustLabel.htmlFor = trust.id;
+  const trustBox = cls(el("div", trust, trustLabel), "wk-trust");
   const chip = (label, p) => cls(el("span", el("span", label), exactCode(p)), "wk-path");
+
+  const model = cls(el("div"), "wk-model"), models = {};
+  const modelOf = () => (selected().kind === "Local" ? models[selected().id]?.value ?? "" : "");
 
   // 2. Folder
   const dir = field(t("Full path", "المسار الكامل"), {
@@ -1112,6 +1149,19 @@ function composer(agents, started) {
     if (k === "step") radios.find((r) => r.checked).focus();
     refresh();
   }
+  /// The advice is about what could be used; the choice is about the agent picked in step 1.
+  function drawAdvice() {
+    if (!advice) return;
+    const a = selected();
+    if (a.kind === "Local") {
+      choice = "go";
+      return quota.replaceChildren(help(t("It runs on this PC, so there is no allowance to watch.", "يعمل على هذا الجهاز، فلا توجد حصة لمراقبتها.")));
+    }
+    const other = agents.findIndex((x) => x.id === advice.route?.agent && x.kind !== "PTY");
+    const use = advice.route?.agent && a.id !== advice.route.agent && other >= 0
+      ? button([t("Use ", "استخدم "), ltr(agentName(agents[other]))], () => ((radios[other].checked = true), agentChanged()), "quiet") : null;
+    quota.replaceChildren(adviceView(advice, use), choices({ action: advice.route ? actionOf(advice, a.id) : advice.advice.action }));
+  }
   async function loadAdvice() {
     advice = null;
     choice = "";
@@ -1121,7 +1171,12 @@ function composer(agents, started) {
       const q = await rpc("quota");
       advice = q;
       adviceAt = Date.now();
-      quota.replaceChildren(adviceView(q), choices(q.advice));
+      const able = agents.filter((a) => !["PTY", "Local"].includes(a.kind) && a.state !== "signin");
+      if (able.length || !q.advice) {
+        const v = await boardCall("suggest", "everyday", "", JSON.stringify([...new Set(able.map((a) => a.id))])).catch(() => null);
+        if (v && "agent" in v) q.route = { ...v, name: able.find((a) => a.id === v.agent)?.name ?? v.agent };
+      }
+      drawAdvice();
     } catch {
       quota.replaceChildren(
         cls(el("p", icon("alert", 16), t("Couldn't read the quota advice.", "تعذّرت قراءة توصية الحصة.")), "wk-error"),
@@ -1135,7 +1190,7 @@ function composer(agents, started) {
     const a = selected(),
       manual = a.kind === "PTY",
       v = dir.value;
-    steps.agent.li.classList.toggle("done", trust.checked);
+    steps.agent.li.classList.toggle("done", trust.checked || a.kind === "Local");
     steps.folder.li.classList.toggle("done", folderOk(v));
     steps.prompt.li.classList.toggle("done", !!prompt.value.trim());
     steps.image.li.classList.toggle("done", !!image);
@@ -1159,11 +1214,15 @@ function composer(agents, started) {
     f.agent = agents.indexOf(a);
     trust.checked = false;
     paths.replaceChildren(
-      chip(a.kind === "ACP" ? t("Adapter", "المحوّل") : t("Program", "البرنامج"), a.exe),
+      chip(a.exe === a.cli ? t("Program", "البرنامج") : t("Adapter", "المحوّل"), a.exe),
       a.exe === a.cli ? "" : chip(t("Agent", "الوكيل"), a.cli),
     );
     kindNote.textContent = t(...(KIND_NOTE[a.kind] || ["", ""]));
-    if (a.kind === "PTY" && image) {
+    const local = a.kind === "Local";
+    model.replaceChildren(...(local ? [(models[a.id] ??= select(t("Model", "النموذج"), a.models.map((m) => [m, m, m]), a.models[0])).n] : []));
+    // Nothing to trust in a model that gets words and gives words.
+    steps.folder.li.hidden = steps.image.li.hidden = trustBox.hidden = local;
+    if (["PTY", "Local"].includes(a.kind) && image) {
       attachGen++;
       image = "";
       media.replaceChildren();
@@ -1171,8 +1230,8 @@ function composer(agents, started) {
     if (choice) {
       choice = "";
       after.textContent = "";
-      quota.querySelectorAll("input").forEach((r) => (r.checked = false));
     }
+    drawAdvice();
     steps.agent.error.replaceChildren();
     refresh();
   }
@@ -1194,9 +1253,9 @@ function composer(agents, started) {
     Object.values(steps).forEach((s) => s.error.replaceChildren());
     const a = selected(),
       v = dir.value;
-    const problem = !trust.checked
+    const problem = a.kind !== "Local" && !trust.checked
       ? ["agent", t("Tick “I trust these programs” to continue.", "ضع علامة على «أثق بهذه البرامج» للمتابعة."), trust]
-      : !folderOk(v)
+      : a.kind !== "Local" && !folderOk(v)
         ? [
             "folder",
             t("Enter the folder's full path, like C:\\Projects\\site, or choose it.", "اكتب المسار الكامل للمجلد مثل C:\\Projects\\site أو اختره."),
@@ -1228,7 +1287,7 @@ function composer(agents, started) {
       );
       return;
     }
-    const id = await work("start", JSON.stringify(a), v, prompt.value, image);
+    const id = await work("start", JSON.stringify(a), v, prompt.value, image, ...(a.kind === "Local" ? [modelOf()] : []));
     prompt.value = f.prompt = "";
     attachGen++;
     image = "";
@@ -1252,7 +1311,7 @@ function composer(agents, started) {
     cls(
       el(
         "ol",
-        step("agent", t("Agent", "الوكيل"), picker, kindNote, paths, cls(el("div", trust, trustLabel), "wk-trust")),
+        step("agent", t("Agent", "الوكيل"), picker, kindNote, model, paths, trustBox),
         step(
           "folder",
           t("Folder", "المجلد"),
@@ -1291,11 +1350,10 @@ function noAgents() {
     "workers",
     t("No agents found on this PC", "لم يُعثر على وكلاء في هذا الجهاز"),
     t(
-      "Kinlink looks for Codex, Claude, Gemini, Aider and OpenCode as .exe programs in the folders on your PATH. Install one, or check this PC in Doctor, then check again.",
-      "يبحث Kinlink عن برامج Codex وClaude وGemini وAider وOpenCode بصيغة .exe في المجلدات المدرجة في PATH. ثبّت أحدها أو افحص جهازك من صفحة الفحص، ثم أعد البحث.",
+      "My AIs shows what Kinlink found, and lets you add one by hand.",
+      "تعرض صفحة أدواتي الذكية ما وجده Kinlink، وتتيح لك إضافة أداة يدويًا.",
     ),
-    primary(t("Open Doctor & quota", "فتح الفحص والاستهلاك"), () => show(5)),
-    button(t("Open setup", "فتح الإعداد"), () => show(0)),
+    primary(t("Open My AIs", "فتح أدواتي الذكية"), () => show(AIS_PAGE)),
     button(t("Check again", "إعادة البحث"), () => show(WORKERS_PAGE), "quiet", null, "refresh"),
   );
 }
@@ -1304,7 +1362,7 @@ function noAgents() {
 async function workersPage(out, r) {
   let agents;
   try {
-    agents = await work("detect");
+    [agents] = await Promise.all([work("detect"), orcaLoad().catch(() => {})]);
   } catch {
     // Worker requests only answer the main window while it is in front.
     out.append(
@@ -1334,7 +1392,9 @@ async function workersPage(out, r) {
     "help wk-stale",
   );
   stale.hidden = true;
-  out.append(cls(el("div", stale, split), "wk"));
+  // The owner works with Orca: what runs there belongs on a board.
+  const boards = withOrca() ? cls(row(icon("boards", 18), el("span", t("Work for several agents, or through Orca, goes on a board.", "العمل لعدة وكلاء أو عبر Orca مكانه لوحة.")), button(t("Open boards", "فتح اللوحات"), () => show(BOARDS_PAGE), "quiet", E.page)), "row wk-boards") : null;
+  out.append(cls(el("div", stale, boards, split), "wk"));
   let all = [],
     listed = "",
     busy = null;

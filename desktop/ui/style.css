@@ -4495,3 +4495,44 @@ pre.message {
   display: grid;
   gap: 14px;
 }
+
+/* 0.10.0: a short sidebar with the rest one click further, quiet scroll bars, one settings section at a time, My AIs */
+* { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.rail { scrollbar-color: #ffffff38 transparent; }
+.rail-inner { padding-block: 22px 14px; overflow: hidden; }
+.rail .brand { margin-block-end: 20px; }
+nav { overflow-y: auto; min-block-size: 0; margin-inline: -4px; padding: 2px 4px; }
+.nav-item { padding-block: 9px; }
+.nav-item.nav-under { margin-block-start: 8px; }
+.rail footer { flex: none; }
+.rail-prefs { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rail .seg { grid-template-columns: repeat(3, 1fr); }
+.rail .seg button { display: grid; place-items: center; padding: 7px 9px; }
+.more {
+  inset: auto; margin: 0; padding: 10px; border: 1px solid var(--rail-line); border-radius: 14px; background: var(--rail); color: var(--rail-ink);
+  position-area: inline-end span-block-end; position-try-fallbacks: --more-up, --more-under; inline-size: 262px; max-block-size: calc(100vh - 24px); overflow-y: auto; box-shadow: 0 18px 44px #00000052;
+}
+@position-try --more-up { position-area: inline-end span-block-start; }
+@position-try --more-under { position-area: block-end span-inline-end; }
+.more-group + .more-group { border-block-start: 1px solid var(--rail-line); margin-block-start: 8px; padding-block-start: 8px; }
+.jumps { gap: 6px; padding-block-end: 4px; }
+.jump { padding: 7px 13px; border-radius: 9px; color: var(--ink); }
+.jump:hover { background: var(--sunken); text-decoration: none; }
+.jump[aria-current] { background: var(--accent); color: var(--accent-ink); }
+.elsewhere { display: none !important; }
+.ais { display: grid; }
+.ai { display: grid; gap: 6px; padding-block: 16px; }
+.ai + .ai { border-block-start: 1px solid var(--line); }
+.ai:first-child { padding-block-start: 4px; }
+.ai-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ai-title b { font-size: 16px; }
+.ai-said:empty { display: none; }
+.ai-hand > summary { cursor: pointer; font-weight: 600; }
+.ai-hand[open] > summary { margin-block-end: 14px; }
+@media (max-width: 760px) { .rail-inner { overflow: visible; } nav { overflow: visible; } }
+.ai .field { max-inline-size: 340px; }
+.ai .actions { margin-block-start: 2px; }
+.ai .actions .btn.quiet:first-child { margin-inline-start: -12px; }
+.rail .lang { white-space: nowrap; flex: none; }
+.rail .seg button { padding-inline: 8px; }
+.home-friends .row > .pill { margin-inline-start: auto; }

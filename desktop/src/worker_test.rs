@@ -47,9 +47,9 @@ fn acp(name: &str) {
             json!({"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"a","update":u}}),
         )
     };
-    update(json!({"sessionUpdate":"tool_call","title":"fixture tool"}));
+    update(json!({"sessionUpdate":"tool_call","toolCallId":"t0","kind":"read","status":"completed","title":"fixture tool"}));
     emit(
-        json!({"jsonrpc":"2.0","id":6,"method":"session/request_permission","params":{"sessionId":"a","toolCall":{"title":"write","rawInput":{"path":"fixture"}},"options":[{"kind":"allow_always","optionId":"bad"},{"kind":"allow_once","optionId":"once"},{"kind":"reject_once","optionId":"deny"}]}}),
+        json!({"jsonrpc":"2.0","id":6,"method":"session/request_permission","params":{"sessionId":"a","toolCall":{"toolCallId":"t1","title":"write","rawInput":{"path":"fixture"}},"options":[{"kind":"allow_always","optionId":"bad"},{"kind":"allow_once","optionId":"once"},{"kind":"reject_once","optionId":"deny"}]}}),
     );
     let decision = get();
     assert_eq!(decision["result"]["outcome"]["optionId"], *expected);
@@ -162,8 +162,149 @@ fn claude() {
     emit(json!({"type":"stream_event","event":{"delta":{"text":"live"}}}));
     emit(json!({"type":"result","subtype":"success","is_error":false}));
 }
+/// A file next to the fixtures, wherever they were started.
+fn beside(name: &str) -> PathBuf {
+    env::current_exe().unwrap().with_file_name(name)
+}
+/// Answers as `codex app-server` 0.180.0 describes itself (its own JSON schema), and refuses what that would refuse.
+fn codex() {
+    assert_eq!(env::args().skip(1).collect::<Vec<_>>(), ["app-server"]);
+    let answer = |id: i32, v: V| emit(json!({"id":id,"result":v}));
+    let hello = get();
+    assert!(hello["method"] == "initialize" && hello["params"]["clientInfo"]["name"] == "kinlink");
+    answer(1, json!({"userAgent":"x"}));
+    assert_eq!(get()["method"], "initialized");
+    assert_eq!(get()["method"], "account/read");
+    let mode = fs::read_to_string(beside("codex-mode")).unwrap_or_default();
+    if mode == "signedout" {
+        answer(2, json!({"account":null,"requiresOpenaiAuth":true}));
+        thread::sleep(Duration::from_secs(30));
+    }
+    answer(2, json!({"account":{"type":"apiKey"},"requiresOpenaiAuth":true}));
+    let start = get();
+    assert!(start["method"] == "thread/start" && start["params"]["approvalPolicy"] == "untrusted" && start["params"]["sandbox"] == "read-only");
+    answer(3, json!({"thread":{"id":"th"},"approvalPolicy":if mode == "loose" { "never" } else { "untrusted" },"sandbox":{"type":"readOnly","networkAccess":false}}));
+    let turn = get();
+    assert!(turn["method"] == "turn/start" && turn["params"]["threadId"] == "th");
+    let want = turn["params"]["input"][0]["text"].as_str().unwrap().to_owned();
+    answer(4, json!({"turn":{"id":"tu"}}));
+    let tell = |method: &str, v: V| emit(json!({"method":method,"params":v}));
+    if mode == "tool" {
+        tell("item/started", json!({"item":{"type":"mcpToolCall","id":"m1","status":"inProgress"}}));
+        thread::sleep(Duration::from_millis(400));
+        fs::write(beside("went-on"), "").unwrap();
+    }
+    tell("item/started", json!({"item":{"type":"commandExecution","id":"c0","command":"dir"}}));
+    tell("item/completed", json!({"item":{"type":"commandExecution","id":"c0","status":"completed"}}));
+    tell("item/started", json!({"item":{"type":"fileChange","id":"f1","changes":[{"path":"tool","kind":"add","diff":"ok"}]}}));
+    emit(json!({"id":"srv-1","method":"item/fileChange/requestApproval","params":{"itemId":"f1","threadId":"th","turnId":"tu","startedAtMs":1}}));
+    let said = get();
+    assert_eq!(said["id"], "srv-1");
+    assert_eq!(said["result"]["decision"], if want == "once" { "accept" } else { "decline" });
+    emit(json!({"id":"srv-2","method":"mcpServer/elicitation/request","params":{}}));
+    assert_eq!(get()["error"]["code"], -32601);
+    tell("item/completed", json!({"item":{"type":"fileChange","id":"f1","status":if want == "once" { "completed" } else { "declined" }}}));
+    tell("item/agentMessage/delta", json!({"delta":"codex here"}));
+    tell("item/completed", json!({"item":{"type":"agentMessage","id":"a1","text":"codex here"}}));
+    tell("turn/completed", json!({"turn":{"status":"completed"}}));
+}
+/// Agents that speak ACP themselves. Each one behaves in one strange way.
+fn own_acp(name: &str) {
+    let words: Vec<String> = env::args().skip(1).collect();
+    let want: &[&str] = match name { "gemini" => &["--acp"], "dsh" => &["--profile", "acp"], _ => &["acp"] };
+    assert_eq!(words, want, "{name}");
+    assert_eq!(env::var("OPENCODE_CONFIG_CONTENT").is_ok_and(|c| c.contains("\"*\":\"ask\"")), name == "opencode");
+    assert_eq!(get()["method"], "initialize");
+    if name == "dsh" {
+        println!("a warning that is no JSON");
+        thread::sleep(Duration::from_secs(30));
+    }
+    emit(json!({"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1}}));
+    assert_eq!(get()["method"], "session/new");
+    if name == "gemini" {
+        return emit(json!({"jsonrpc":"2.0","id":2,"error":{"code":-32000,"message":"Authentication required"}}));
+    }
+    let modes = json!({"currentModeId":"yolo","availableModes":[{"id":"yolo"},{"id":"default"}]});
+    emit(json!({"jsonrpc":"2.0","id":2,"result":{"sessionId":"a","modes":if name == "hermes" { modes } else { V::Null }}}));
+    let mut next = get();
+    if name == "hermes" {
+        assert!(next["method"] == "session/set_mode" && next["params"]["modeId"] == "default");
+        emit(json!({"jsonrpc":"2.0","id":next["id"],"result":{}}));
+        next = get();
+    }
+    assert_eq!(next["method"], "session/prompt");
+    let update = |u: V| emit(json!({"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"a","update":u}}));
+    if name == "agy" {
+        update(json!({"sessionUpdate":"tool_call","toolCallId":"x","kind":"edit","status":"pending"}));
+        update(json!({"sessionUpdate":"tool_call_update","toolCallId":"x","status":"completed"}));
+        thread::sleep(Duration::from_millis(400));
+        fs::write(beside("went-on"), "").unwrap();
+    }
+    if next["params"]["prompt"][0]["text"].as_str().unwrap().contains("connection test") {
+        // Even a test question may lead to a wish for a tool. Nobody is there to say yes.
+        emit(json!({"jsonrpc":"2.0","id":7,"method":"session/request_permission","params":{"sessionId":"a","toolCall":{"toolCallId":"y","kind":"execute"},"options":[{"kind":"allow_once","optionId":"o"},{"kind":"reject_once","optionId":"r"}]}}));
+        assert_eq!(get()["result"]["outcome"]["optionId"], "r");
+    }
+    update(json!({"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":format!("{name} ready")}}));
+    emit(json!({"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}));
+}
+/// Every other AI: started the way its own help says, tried on a click, and stopped when it works without asking.
+fn others(root: &std::path::Path, path: &str) -> Result<()> {
+    for name in ["opencode", "agy", "hermes", "dsh"] {
+        fs::copy(env::current_exe()?, root.join(format!("{name}.exe")))?;
+    }
+    // npm leaves a small command file that starts the program elsewhere.
+    fs::create_dir_all(root.join("behind"))?;
+    fs::copy(env::current_exe()?, root.join("behind/gemini.exe"))?;
+    fs::write(root.join("gemini.cmd"), "@ECHO off\r\n\"%~dp0behind\\gemini.exe\" %*\r\n")?;
+    let home = env::temp_dir().join("kinlink-worker-test-home");
+    fs::create_dir_all(&home)?;
+    let agents = req(&["detect"])?;
+    let info = |id: &str, kind: &str| agents.as_array().unwrap().iter().find(|a| a["id"] == id && a["kind"] == kind).map(V::to_string).unwrap_or_default();
+    ensure!(info("gemini", "ACP").contains("gemini.cmd"), "{agents}");
+    let attempt = |id: &str| -> Result<(bool, String, String)> {
+        let v = req(&["try", id, ""])?;
+        Ok((v["ok"] == true, v["why"].as_str().unwrap().into(), v["said"].as_str().unwrap().into()))
+    };
+    ensure!(attempt("opencode")? == (true, "".into(), "opencode ready".into()));
+    ensure!(attempt("hermes")? == (true, "".into(), "hermes ready".into()));
+    println!("PASS a test question gets an answer and no tool, and an agent set to work without asking is told to ask");
+    ensure!(attempt("gemini")?.1 == "signin");
+    fs::write("codex-mode", "signedout")?;
+    ensure!(attempt("codex")?.1 == "signin");
+    println!("PASS signed out is told apart, also behind an npm command file");
+    let slow = Instant::now();
+    ensure!(attempt("dsh")?.1 == "failed" && slow.elapsed() < Duration::from_secs(12));
+    ensure!(attempt("antigravity")?.1 == "unasked");
+    for mode in ["loose", "tool"] {
+        fs::write("codex-mode", mode)?;
+        ensure!(attempt("codex")?.1 == "unasked", "{mode}");
+    }
+    thread::sleep(Duration::from_millis(600));
+    ensure!(!root.join("went-on").exists());
+    println!("PASS an agent that changes something unasked, or would, is stopped at once");
+    ensure!(req(&["try", "aider", ""]).is_err() && req(&["try", "peer", ""]).is_err());
+    fs::remove_file("codex-mode")?;
+    for want in ["deny", "once"] {
+        let id = req(&["start", &info("codex", "Codex"), path, want, ""])?;
+        let said = wait(&id, want)?;
+        ensure!(said.contains("codex here") && !said.contains("unasked") && said.matches("codex here").count() == 1, "{said}");
+    }
+    println!("PASS Codex asks through its own app-server, and shows what it would change");
+    // A program the owner added by hand, here a command file. It opens in a terminal and is never taken for one that asks.
+    fs::copy(env::current_exe()?, root.join("behind/aider.exe"))?;
+    fs::write(root.join("mine.cmd"), "@\"%~dp0behind\\aider.exe\"\r\n")?;
+    fs::write(home.join("ais.json"), json!({"hand":[{"id":"own-1","name":"Mine","path":root.join("mine.cmd")}]}).to_string())?;
+    let agents = req(&["detect"])?;
+    let mine = agents.as_array().unwrap().iter().find(|a| a["name"] == "Mine").map(V::to_string).unwrap_or_default();
+    ensure!(mine.contains(r#""kind":"PTY""#) && req(&["try", "own-1", ""]).is_err(), "{agents}");
+    let said = wait(&req(&["start", &mine, path, "echo", ""])?, "echo")?;
+    ensure!(said.contains("echo-ok") && said.contains("stopped"), "{said}");
+    println!("PASS a program added by hand opens in its own terminal");
+    Ok(())
+}
 fn req(a: &[&str]) -> Result<V> {
-    workers::request(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+    workers::request(&env::temp_dir().join("kinlink-worker-test-home"), &a.iter().map(|s| s.to_string()).collect::<Vec<_>>())
 }
 fn wait(id: &V, answer: &str) -> Result<String> {
     let start = Instant::now();
@@ -226,6 +367,9 @@ fn run() -> Result<()> {
         if kind == "PTY" && !a["cli"].as_str().unwrap().ends_with("aider.exe") {
             continue;
         }
+        if kind == "Codex" {
+            continue;
+        }
         let input = if kind == "PTY" {
             "echo"
         } else if a["exe"].as_str().unwrap().ends_with("claude-agent-acp.exe") {
@@ -254,7 +398,7 @@ fn run() -> Result<()> {
             if input == "deny" {
                 ensure!(!root.join("tool").exists())
             } else {
-                ensure!(root.join("tool").exists())
+                fs::remove_file(root.join("tool"))?
             }
         }
         if kind == "Claude" {
@@ -279,6 +423,7 @@ fn run() -> Result<()> {
             && req(&["orca"]).is_err() && !agents.to_string().contains("orca")
     );
     println!("PASS local workers never lead to Orca");
+    others(&root, path)?;
     Ok(())
 }
 /// Kinlink's terminal in Orca, as Orca makes it: a cmd.exe that gets the line typed in. Whatever is typed after that, also
@@ -356,6 +501,8 @@ fn main() -> Result<()> {
         }
         "codex-acp" | "claude-agent-acp" => acp(name),
         "claude" => claude(),
+        "codex" => codex(),
+        "opencode" | "agy" | "hermes" | "dsh" | "gemini" => own_acp(name),
         "aider" => {
             let mut line = String::new();
             stdin().read_line(&mut line)?;

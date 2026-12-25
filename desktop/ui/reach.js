@@ -243,8 +243,8 @@ function reachDiffers(d, again) {
   );
 }
 const toConnection = async () => {
+  settingsAt = "connection";
   await show(6);
-  $("#relay-settings")?.scrollIntoView();
 };
 /// What an invite says about this PC, for the person about to send it.
 const reachInInvite = () =>

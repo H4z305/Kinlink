@@ -66,7 +66,14 @@ async function thingsPage(out, r) {
 }
 /* Where to look */
 async function thingsChoose(out, last) {
-  const st = (thingsLook ??= { folders: (await thingsCall("suggest").catch(() => [])).map((p) => ({ p, on: true })), skills: true, orca: true });
+  if (!thingsLook) {
+    // The service answers only while this window is in front. No answer isn't "no folders", so it is asked again next time.
+    const found = await thingsCall("suggest").catch(() => null);
+    const fresh = { folders: (found ?? []).map((p) => ({ p, on: true })), skills: true, orca: true };
+    if (found) thingsLook = fresh;
+    var once = fresh;
+  }
+  const st = thingsLook ?? once;
   await orcaLoad();
   const has = THINGS.things.length > 0, err = cls(el("p"), "field-error");
   err.setAttribute("role", "alert");
@@ -80,11 +87,20 @@ async function thingsChoose(out, last) {
   skills.i.onchange = () => (st.skills = skills.i.checked);
   const orca = withOrca() ? toggle(t("Projects that Orca already knows", "المشاريع التي يعرفها Orca"), st.orca, t("Names and folders only. Nothing your agents wrote.", "الأسماء والمجلدات فقط، ولا شيء مما كتبه وكلاؤك.")) : null;
   if (orca) orca.i.onchange = () => (st.orca = orca.i.checked);
+  const look = (only) => async () => {
+    await thingsCall("search", JSON.stringify(only ? { folders: [], skills: false, orca: true } : { folders: st.folders.filter((f) => f.on).map((f) => f.p), skills: st.skills, orca: !!orca && st.orca }));
+    thingsLook = null;
+    thingsSkip = false;
+    await show(THINGS_PAGE);
+  };
   out.append(
     card(
       t("Bring in what you already have", "أحضر ما لديك بالفعل"),
       { sub: t("Kinlink looks for projects and skills and remembers where they are. It doesn't move, copy or change any file.", "يبحث Kinlink عن المشاريع والمهارات ويتذكر أماكنها، ولا ينقل أي ملف ولا ينسخه ولا يغيّره.") },
-      el("h3", t("Look in these folders", "ابحث في هذه المجلدات")),
+      // Someone who works with Orca has the list already. It comes first, and is enough by itself.
+      orca ? orca.n : null,
+      orca ? actions(button(t("Take only the ones from Orca", "خذ مشاريع Orca فقط"), look(true), "", ["Orca didn't answer. Open it, then try again.", "لم يردّ Orca. افتحه ثم حاول مجددًا."])) : null,
+      el("h3", orca ? t("And look in these folders", "وابحث في هذه المجلدات") : t("Look in these folders", "ابحث في هذه المجلدات")),
       rows.length ? cls(el("ul", ...rows), "plain-list") : hint(t("Add the folder where your projects are.", "أضف المجلد الذي فيه مشاريعك."), "muted"),
       actions(
         button(t("Add a folder", "إضافة مجلد"), async () => {
@@ -100,17 +116,11 @@ async function thingsChoose(out, last) {
       ),
       err,
       skills.n,
-      orca?.n ?? null,
       hint(t(...PRIVATE_NOTE)),
       help(t("It never opens hidden folders, places of passwords and keys, browser profiles, mail, or files that are only in the cloud. It reads the title and first line of a README or SKILL.md, and nothing else.", "لا يفتح أبدًا المجلدات المخفية وأماكن كلمات المرور والمفاتيح وملفات المتصفح والبريد والملفات الموجودة في السحابة فقط. يقرأ عنوان README أو SKILL.md وسطره الأول ولا شيء غير ذلك.")),
       last?.end && !last.running ? alertLine(foundEnd(last)) : null,
       actions(
-        primary(t("Look now", "ابحث الآن"), async () => {
-          await thingsCall("search", JSON.stringify({ folders: st.folders.filter((f) => f.on).map((f) => f.p), skills: st.skills, orca: !!orca && st.orca }));
-          thingsLook = null;
-          thingsSkip = false;
-          await show(THINGS_PAGE);
-        }, ["Couldn't look. Choose at least one folder that still exists.", "تعذّر البحث. اختر مجلدًا واحدًا موجودًا على الأقل."]),
+        primary(t("Look now", "ابحث الآن"), look(false), ["Couldn't look. Choose at least one folder that still exists.", "تعذّر البحث. اختر مجلدًا واحدًا موجودًا على الأقل."]),
         has ? button(t("Cancel", "تراجع"), () => ((thingsLook = null), show(THINGS_PAGE)), "quiet") : null,
       ),
     ),
@@ -200,11 +210,10 @@ function thingsFound(out, search) {
 let thingsSkip = false;
 /// What setup and Settings found already. Nothing new is looked for.
 async function toolsLine() {
-  const have = (await rpc("quota").catch(() => null))?.tools || {};
-  const names = [["claude", "Claude"], ["codex", "Codex"]].filter(([k]) => have[k] && have[k] !== "not_installed").map(([, n]) => n);
+  const names = (await aisFound()).map((f) => f.name);
   if (withOrca()) names.push("Orca");
   if (!names.length) return null;
-  return row(icon("tool", 18), el("span", t("AI tools on this PC: ", "أدوات الذكاء الاصطناعي على هذا الجهاز: "), el("b", names.join(t(", ", "، ")))), button(t("Models and allowance", "النماذج والحصة"), () => show(5), "quiet", E.page));
+  return row(icon("tool", 18), el("span", t("AI tools on this PC: ", "أدوات الذكاء الاصطناعي على هذا الجهاز: "), el("b", names.join(t(", ", "، ")))), button(t("My AIs", "أدواتي الذكية"), () => show(AIS_PAGE), "quiet", E.page));
 }
 /* What Kinlink knows */
 async function thingsMine(out, v, search) {

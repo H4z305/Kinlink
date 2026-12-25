@@ -57,6 +57,8 @@ pub(super) struct History {
 fn friday(d: NaiveDate) -> NaiveDate {
     d - Duration::days(((d.weekday().num_days_from_monday() + 3) % 7) as i64)
 }
+/// 0.9.0 came out on this day. It was the first to note when a new friend first answered.
+const NOTED: u64 = 1_798_156_800;
 impl History {
     pub fn paired() -> Self {
         Self {
@@ -65,9 +67,20 @@ impl History {
             ..Default::default()
         }
     }
-    /// Whether a message has ever gone each way with this friend. False means that the pairing isn't finished.
+    /// Whether a message has ever gone each way with this friend, as far as this PC knows.
     pub fn met(&self) -> bool {
         self.seen > 0
+    }
+    /// The same for the page. None: this pairing is older than the note of the first contact, and the history says nothing,
+    /// so nobody can tell whether it was ever finished.
+    pub fn met_or_unknown(&self) -> Option<bool> {
+        (self.met() || self.paired >= NOTED).then_some(self.met())
+    }
+    /// What the history holds from before 0.9.0: any count of theirs, or the last message that came in.
+    pub fn recall(&mut self, last_in: Option<u64>) -> bool {
+        let counted = self.ping.max(self.asks.values().map(|c| c.last).max().unwrap_or(0)).max(self.sessions.iter().map(|s| s.at).max().unwrap_or(0));
+        self.seen = last_in.unwrap_or(0).max(counted);
+        self.met()
     }
 }
 #[derive(Default)]
@@ -620,6 +633,25 @@ mod tests {
         assert_eq!(load(&home).sent, Some(day));
         drop(state);
         fs::remove_dir_all(home)?;
+        Ok(())
+    }
+    /// A friend from before 0.9.0 with real traffic was shown as "Never connected yet".
+    #[test]
+    fn contact_from_before_the_note_is_remembered() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let home = dir.path().join("p");
+        crate::init(&home)?;
+        let store = storage::Store::open(&home, 90 * 86400)?;
+        let old = |paired| History { paired, changed: paired, ..Default::default() };
+        assert_eq!((old(NOTED - 5).met_or_unknown(), old(NOTED + 5).met_or_unknown()), (None, Some(false)));
+        store.traffic("silent", "out request", json!({}))?;
+        store.traffic("friend", "out request", json!({}))?;
+        store.traffic("friend", "in reply", json!({}))?;
+        assert_eq!(store.heard("silent")?, None, "what only went out proves nothing");
+        let mut h = old(NOTED - 5);
+        assert!(!h.recall(store.heard("silent")?) && h.recall(store.heard("friend")?) && h.met_or_unknown() == Some(true));
+        let mut h = History { sessions: vec![Session { at: 7, ..Default::default() }], ..old(5) };
+        assert!(h.recall(None));
         Ok(())
     }
 }

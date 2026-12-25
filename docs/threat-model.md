@@ -77,7 +77,7 @@ Each friend gets 4 connections at a time, 120 new ones, 6 pings and 120 requests
 
 **What a refusal says.** From 0.7.1 a paired friend may hear one of these when this PC refuses them, as a number and nothing more: you aren't trusted, our clocks are too far apart, a session is already open, the text can't be used, or you are paused. Anything else is "something else", also a declined request or a busy PC. They can also ask whether they are set to Trusted, and get a plain yes or no. A stranger, and a friend who was unpaired, gets the same silent hang-up as before, whatever the cause. From that silence a former friend can work out that they were unpaired. Before pairing is checked, the handshake shows anyone who knows the device ID whether this is from before 0.7.1, from before 0.8.0, or newer.
 
-**Working with Orca.** If the owner turns it on, friends on the level Friend or Trusted hear that they work with Orca, and which kinds of agents, from a fixed list of ten names. Nothing else about Orca leaves this PC: no names of the owner's own agents, no folders, projects, counts or usage. It is off until then, a stranger never hears it, and it is sent only to a Kinlink from 0.8.0 on. What a friend says is cut down to the same ten names.
+**Working with Orca.** If the owner turns it on, friends on the level Friend or Trusted hear that they work with Orca, and which kinds of agents, from a fixed list of names (`src/ais.rs`). Nothing else about Orca leaves this PC: no names of the owner's own agents, no folders, projects, counts or usage. It is off until then, a stranger never hears it, and it is sent only to a Kinlink from 0.8.0 on. What a friend says is cut down to the same names.
 
 **Asking to be trusted** puts one question on the Friends page. Trust changes only by the owner's own click and a second confirmation. "Not now" keeps the question away for a day, and the friend isn't told.
 
@@ -110,7 +110,17 @@ On the disk are percentages, reset times and the time of reading. No request, re
 An agent that the owner starts as a worker runs as the owner: with their files, accounts and internet, outside the sandbox. The page says before the start what Kinlink can promise.
 
 - **Claude's own program:** a question before every tool, reading included. Kinlink starts it without the owner's Claude settings, the folder's settings, hooks and other MCP servers, because each of them could let a tool run unasked. The sign-in stays, except one kept in those settings. Rules that an organisation installed on the PC still apply. Kinlink checks how Claude started and compares each tool result with the questions. If one is missing, it stops the run, but that one tool has run by then.
-- **Agents through an ACP adapter, and terminals:** no promise. They follow their own settings. Kinlink passes on the questions an adapter asks, and a terminal asks none.
+- **Codex:** through its own `app-server`, with a read-only sandbox and the approval policy `untrusted`. If Codex answers that other rules apply, for example of an organisation, nothing is sent. Every change to a file and every command beyond Codex's own list of harmless ones is a question. An MCP tool of the owner's Codex settings ends the run.
+- **Agents that speak ACP** (Gemini CLI, Antigravity, OpenCode, Hermes, DeepSeek Harness, Copilot, and adapters): they decide when to ask. Kinlink passes the questions on. If the agent stands in a mode that works without asking, Kinlink switches it to its asking mode or stops. OpenCode, which allows everything by default, is started with a setting for this run that asks. If a tool call other than reading or searching finishes without a question, the run ends at once, but that one call has happened. An agent that lies about what it does can't be caught this way.
+- **Terminals:** no promise. A terminal asks nothing here, and the page says so.
+- **Local models** get words and give words. Kinlink speaks plain HTTP to 127.0.0.1 only, with a limit in time and size, and gives them no tools, files or folder.
+- ***Try it*** sends one fixed question from an empty temporary folder, only on a click, and answers every wish for a tool with no.
+
+## The list of AIs, and Kinlink as their tool
+
+Looking for AIs reads file names on the search path and in the folders of installers, asks Orca for its list if the owner works with it, looks whether a sign-in file exists, and asks two local addresses for their models. It starts no program and opens no sign-in. The list, what the owner hid or added, and the result of the last try stay in `ais.json` in the profile. No friend, tile or MCP answer carries them.
+
+*Connect all* shows each change to the letter and does exactly that after one approval, which covers a digest over all of them. Programs that have a command for it change their own settings. For the others Kinlink adds one entry to the file their makers document, checks that nothing else moved, and refuses a file it can't read as strict JSON. What counts as done is what stands there afterwards. An entry named `kinlink` that starts something else is never touched.
 
 ## Boards and Orca
 

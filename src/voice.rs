@@ -134,12 +134,11 @@ async fn find(s: &Shared, home: &Path) -> Option<String> {
         vec!["http://127.0.0.1:8080".to_string(), "http://127.0.0.1:8178".to_string()]
     };
     let mut found = None;
-    for c in candidates.into_iter().filter(|c| !c.is_empty()) {
-        if let Ok(base) = loopback_url(&c)
-            && whisper_banner(&base).await
-        {
+    let jobs: Vec<_> = candidates.into_iter().filter_map(|c| loopback_url(&c).ok())
+        .map(|base| (base.clone(), tokio::spawn(async move { listens(&base).await && whisper_banner(&base).await }))).collect();
+    for (base, job) in jobs {
+        if job.await.unwrap_or(false) && found.is_none() {
             found = Some(base);
-            break;
         }
     }
     let mut st = s.lock().unwrap();
@@ -148,6 +147,12 @@ async fn find(s: &Shared, home: &Path) -> Option<String> {
     }
     st.voice.detected = Some((now(), found.clone()));
     found
+}
+/// Windows takes two seconds to say that a port of this PC is closed. A server here answers at once, or it isn't there.
+async fn listens(base: &str) -> bool {
+    let at = url::Url::parse(base).ok().and_then(|u| Some((u.host_str()?.trim_matches(['[', ']']).to_owned(), u.port_or_known_default()?)));
+    let Some(at) = at else { return false };
+    matches!(tokio::time::timeout(std::time::Duration::from_millis(400), tokio::net::TcpStream::connect(at)).await, Ok(Ok(_)))
 }
 async fn status(s: &Shared) -> Result<Value> {
     let home = s.lock().unwrap().home.clone();
@@ -420,5 +425,14 @@ mod tests {
         assert_eq!(clean(&"a".repeat(5000)).chars().count(), MAX_TEXT);
         assert_eq!(script("سأكون في المكتبة at six"), "ar");
         assert_eq!(script("see you at six"), "en");
+    }
+    /// The page waits for this. It took over four seconds with both usual ports closed.
+    #[tokio::test]
+    async fn nobody_waits_long_for_a_server_that_is_not_there() {
+        let begun = std::time::Instant::now();
+        assert!(!listens("http://127.0.0.1:9").await && !listens("nonsense").await);
+        assert!(begun.elapsed() < std::time::Duration::from_secs(1));
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        assert!(listens(&format!("http://{}", l.local_addr().unwrap())).await);
     }
 }

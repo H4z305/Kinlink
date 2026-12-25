@@ -1,12 +1,13 @@
 //! Only the foreground desktop request handler can construct a worker.
 use anyhow::{Context, Result, bail, ensure};
+use kinlink_core::ais::{self, Way};
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use serde_json::{Value as V, json};
 use std::{
     collections::VecDeque,
     io::{BufRead, BufReader, Read, Write},
     os::windows::process::CommandExt,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{
         Arc, Mutex,
@@ -42,41 +43,45 @@ fn detect(name: &str) -> Option<PathBuf> {
 }
 #[derive(Clone)]
 struct Agent {
+    id: String,
+    name: String,
     kind: &'static str,
     exe: PathBuf,
     cli: PathBuf,
+    /// The words that make it speak a protocol.
+    args: &'static [&'static str],
+    /// ready, signin or unknown.
+    state: &'static str,
+    models: Vec<String>,
 }
-fn agents() -> Vec<Agent> {
+fn agents(home: &Path) -> Vec<Agent> {
     let mut v = vec![];
-    for (name, adapter) in [
-        ("codex", "codex-acp"),
-        ("claude", "claude-agent-acp"),
-        ("gemini", ""),
-        ("aider", ""),
-        ("opencode", ""),
-    ] {
-        if let Some(cli) = detect(name) {
-            if !adapter.is_empty()
-                && let Some(exe) = detect(adapter)
-            {
-                v.push(Agent {
-                    kind: "ACP",
-                    exe,
-                    cli: cli.clone(),
-                })
-            }
-            v.push(Agent {
-                kind: if name == "claude" { "Claude" } else { "PTY" },
-                exe: cli.clone(),
-                cli,
-            });
-        }
+    for f in ais::usable(home) {
+        let Some(cli) = f.path else { continue };
+        let (kind, args): (_, &[&str]) = match f.way {
+            Way::Claude => ("Claude", &[]),
+            Way::Codex => ("Codex", &["app-server"]),
+            Way::Acp(words) => ("ACP", words),
+            Way::Local(_) => ("Local", &[]),
+            _ => ("PTY", &[]),
+        };
+        let a = Agent { id: f.id, name: f.name, kind, exe: cli.clone(), cli, args, state: f.state, models: f.models };
+        // A separate adapter, for those who installed one.
+        let adapter = match a.id.as_str() { "codex" => "codex-acp", "claude" => "claude-agent-acp", _ => "" };
+        let adapter = (!adapter.is_empty()).then(|| detect(adapter)).flatten();
+        let more = adapter.map(|exe| Agent { kind: "ACP", exe, args: &[], ..a.clone() });
+        v.push(a);
+        v.extend(more);
     }
     v
 }
 impl Agent {
     fn info(&self) -> V {
-        json!({"kind":self.kind,"exe":self.exe,"cli":self.cli})
+        json!({"id":self.id,"name":self.name,"kind":self.kind,"exe":self.exe,"cli":self.cli,"state":self.state,"models":self.models})
+    }
+    /// The same program, whatever else changed since the page asked.
+    fn is(&self, chosen: &V) -> bool {
+        chosen["id"] == self.id && chosen["kind"] == self.kind && chosen["exe"] == json!(self.exe) && chosen["cli"] == json!(self.cli)
     }
 }
 struct State {
@@ -87,8 +92,15 @@ struct State {
     status: String,
     ended: Option<u64>,
     pending: Option<(String, mpsc::SyncSender<String>)>,
-    /// The tool calls Claude asked about, by its own numbers for them. An empty one: it gave none.
+    /// The tool calls it asked about, by its own numbers for them. An empty one: it gave none.
     asked: std::collections::HashSet<String>,
+    /// Why it failed, where that is known: signin, unasked, slow or model.
+    why: &'static str,
+}
+impl State {
+    fn new() -> Self {
+        Self { events: VecDeque::new(), bytes: 0, dropped: false, seq: 0, status: "running".into(), ended: None, pending: None, asked: Default::default(), why: "" }
+    }
 }
 #[derive(Clone)]
 struct Session {
@@ -158,7 +170,15 @@ struct Run {
     root: PathBuf,
     prompt: String,
     image: String,
+    model: String,
     keyboard: mpsc::Receiver<String>,
+}
+impl Session {
+    /// Ends the run and leaves the reason for the page.
+    fn blame(&self, why: &'static str) -> anyhow::Error {
+        self.state.lock().unwrap().why = why;
+        anyhow::anyhow!(why)
+    }
 }
 trait Driver {
     fn run(self, r: Run) -> Result<()>;
@@ -168,6 +188,7 @@ fn start(
     root: &str,
     prompt: &str,
     image: &str,
+    model: &str,
 ) -> Result<V> {
     let root = PathBuf::from(root);
     ensure!(
@@ -178,7 +199,7 @@ fn start(
             && !prompt.trim().is_empty()
             && !prompt.contains('\0')
     );
-    ensure!(image.is_empty() || (matches!(a.kind, "ACP" | "Claude") && protocol::valid(image)));
+    ensure!(image.is_empty() || (matches!(a.kind, "ACP" | "Claude" | "Codex") && protocol::valid(image)));
     let mut all = ALL.lock().unwrap();
     if all.len() >= 8 {
         let i = all.iter().position(|w| w.s.stopped()).context("limit")?;
@@ -187,16 +208,7 @@ fn start(
     let id = nonce()?;
     let (tx, keyboard) = mpsc::sync_channel(8);
     let s = Session {
-        state: Arc::new(Mutex::new(State {
-            events: VecDeque::new(),
-            bytes: 0,
-            dropped: false,
-            seq: 0,
-            status: "running".into(),
-            ended: None,
-            pending: None,
-            asked: Default::default(),
-        })),
+        state: Arc::new(Mutex::new(State::new())),
         stop: Arc::default(),
         keyboard: tx,
     };
@@ -215,14 +227,11 @@ fn start(
         root,
         prompt: prompt.into(),
         image: image.into(),
+        model: model.into(),
         keyboard,
     };
     thread::spawn(move || {
-        let result = match r.a.kind {
-            "PTY" => Terminal.run(r),
-            "Claude" => protocol::Claude.run(r),
-            _ => protocol::Acp.run(r),
-        };
+        let result = drive(r);
         let status = if s.stopped() {
             "stopped"
         } else if result.is_err() {
@@ -237,22 +246,70 @@ fn start(
     });
     Ok(json!(id))
 }
+fn drive(r: Run) -> Result<()> {
+    match r.a.kind {
+        "PTY" => Terminal.run(r),
+        "Claude" => protocol::Claude.run(r),
+        "Codex" => protocol::Codex.run(r),
+        "Local" => {
+            let (s, stop) = (r.s.clone(), r.s.stop.clone());
+            let said = ais::answer(&r.a.id, &r.model, &r.prompt, Duration::from_secs(600), &|| !stop.load(Ordering::SeqCst));
+            s.emit(json!({"text":said.map_err(|_| s.blame("model"))?}));
+            Ok(())
+        }
+        _ => protocol::Acp.run(r),
+    }
+}
+/// One tiny question, in an empty folder of its own. It gets no tool: every question for one is answered with no.
+fn try_it(home: &Path, id: &str, model: &str) -> Result<V> {
+    let a = agents(home).into_iter().find(|a| a.id == id && a.kind != "PTY").context("can't be tried")?;
+    let model = if a.kind == "Local" { a.models.iter().find(|m| *m == model).or(a.models.first()).context("no model")?.clone() } else { String::new() };
+    let dir = tempfile::Builder::new().prefix("kinlink-try-").tempdir()?;
+    // Expand a short temporary path, which some of them take for another folder.
+    let root = std::fs::canonicalize(dir.path())?;
+    let root = PathBuf::from(root.to_string_lossy().trim_start_matches(r"\\?\"));
+    let (tx, keyboard) = mpsc::sync_channel(8);
+    let s = Session { state: Arc::new(Mutex::new(State::new())), stop: Arc::default(), keyboard: tx };
+    let r = Run { a, s: s.clone(), root, prompt: "This is a connection test. Reply with one word: ready. Use no tools.".into(), image: String::new(), model, keyboard };
+    let (began, limit) = (std::time::Instant::now(), Duration::from_secs(if cfg!(feature = "ui-test") { 8 } else { 120 }));
+    let job = thread::spawn(move || drive(r));
+    while !job.is_finished() {
+        if began.elapsed() > limit {
+            s.state.lock().unwrap().why = "slow";
+            s.stop.store(true, Ordering::SeqCst);
+        }
+        if let Some((_, tx)) = s.state.lock().unwrap().pending.take() {
+            let _ = tx.try_send("no".into());
+        }
+        thread::sleep(Duration::from_millis(30));
+    }
+    let done = job.join().is_ok_and(|r| r.is_ok());
+    let ms = began.elapsed().as_millis() as u64;
+    let st = s.state.lock().unwrap();
+    let said: String = st.events.iter().filter_map(|e| e["text"].as_str()).collect::<String>().trim().chars().take(200).collect();
+    let ok = done && !said.is_empty() && st.why.is_empty();
+    let why = if ok { "" } else if st.why.is_empty() { "failed" } else { st.why };
+    ais::note_try(home, id, ok, ms, why)?;
+    Ok(json!({"ok":ok,"ms":ms,"why":why,"said":said}))
+}
 pub fn shutdown() {
     for w in ALL.lock().unwrap().iter() {
         w.s.cancel()
     }
 }
-pub fn request(args: &[String]) -> Result<V> {
+pub fn request(home: &Path, args: &[String]) -> Result<V> {
     let parts = args.iter().map(String::as_str).collect::<Vec<_>>();
     match parts.as_slice() {
-        ["detect"] => Ok(json!(agents().iter().map(Agent::info).collect::<Vec<_>>())),
-        ["start", info, root, prompt, img] => {
+        ["detect"] => Ok(json!(agents(home).iter().map(Agent::info).collect::<Vec<_>>())),
+        ["try", id, model] => try_it(home, id, model),
+        ["start", info, root, prompt, img, rest @ ..] => {
             let chosen: V = kinlink_core::outside::text(info)?;
-            let a = agents()
-                .into_iter()
-                .find(|a| a.info() == chosen)
-                .context("unconfirmed")?;
-            start(a, root, prompt, img)
+            let a = agents(home).into_iter().find(|a| a.is(&chosen)).context("unconfirmed")?;
+            let model = match rest { [] => "", [m] => m, _ => bail!("unknown request") };
+            ensure!(if a.kind == "Local" { a.models.iter().any(|m| m == model) } else { model.is_empty() });
+            // A local model touches no folder. It runs in one that is always there.
+            let temp = std::env::temp_dir();
+            start(a.clone(), if a.kind == "Local" { temp.to_str().context("folder")? } else { root }, prompt, img, model)
         }
         ["list"] | ["list", _] => {
             let seen = parts.get(1).copied().unwrap_or("");
@@ -275,7 +332,7 @@ pub fn request(args: &[String]) -> Result<V> {
                         "id":w.id, "agent":w.agent.info(), "status":s.status,
                         "seq":s.seq, "events":s.events, "pending":s.pending.as_ref().map(|p|&p.0),
                         "dropped":s.dropped, "root":w.root, "prompt":w.prompt, "image":w.image,
-                        "started":w.started, "ended":s.ended
+                        "started":w.started, "ended":s.ended, "why":s.why
                     })
                 })
                 .collect(),
@@ -320,6 +377,12 @@ fn env() -> Vec<(String, String)> {
         "ProgramData",
         "ComSpec",
         "PATHEXT",
+        "SystemDrive",
+        "HOMEDRIVE",
+        "HOMEPATH",
+        "ProgramFiles",
+        "HERMES_HOME",
+        "CODEX_HOME",
     ]
     .into_iter()
     .filter_map(|k| Some((k.into(), std::env::var(k).ok()?)))
@@ -332,6 +395,7 @@ impl Run {
             .current_dir(&self.root)
             .env_clear()
             .envs(env())
+            .args(self.a.args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
@@ -359,7 +423,13 @@ impl Run {
             let _ = child.wait();
             return Ok(());
         }
-        let res = handle.join().map_err(|_| anyhow::anyhow!("stream"))?;
+        let res = handle.join().map_err(|_| anyhow::anyhow!("stream")).and_then(|r| r);
+        // What went wrong ends now, not after the time a good one gets to close.
+        if res.is_err() {
+            let _ = child.kill();
+            let _ = child.wait();
+            return res;
+        }
         for _ in 0..20 {
             if let Some(exit) = child.try_wait()? {
                 ensure!(exit.success());

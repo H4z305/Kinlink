@@ -23,7 +23,8 @@ fn codex(dir: &Path, how: &str) -> PathBuf {
     };
     let answers = dir.join("answers.txt");
     fs::write(&answers, lines.join("\r\n") + "\r\n").unwrap();
-    let wait = if how == "slow" { "ping -n 30 127.0.0.1 >nul\r\n" } else { "" };
+    // The real one stays until its input ends. One that leaves early would break the pipe before the next question.
+    let wait = match how { "slow" => "ping -n 30 127.0.0.1 >nul\r\n", "nothing" => "", _ => "findstr nobody-asks-this >nul\r\n" };
     let file = dir.join("codex.cmd");
     fs::write(&file, format!("@echo off\r\ntype \"{}\"\r\n{wait}", answers.display())).unwrap();
     file

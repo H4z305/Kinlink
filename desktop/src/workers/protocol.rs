@@ -127,6 +127,7 @@ fn permission(s: &Session, p: &V) -> Result<V> {
             .and_then(|v| v["optionId"].as_str())
             .filter(|id| options.iter().filter(|o| o["optionId"] == *id).count() == 1)
     };
+    s.state.lock().unwrap().asked.insert(p["toolCall"]["toolCallId"].as_str().unwrap_or("?").into());
     let allow = find("allow_once");
     let yes = allow.is_some()
         && p["toolCall"].is_object()
@@ -141,14 +142,13 @@ pub(super) struct Acp;
 impl Driver for Acp {
     fn run(self, r: Run) -> Result<()> {
         let mut c = r.command();
-        c.env(
-            if r.a.exe.file_stem().unwrap() == "codex-acp" {
-                "CODEX_PATH"
-            } else {
-                "CLAUDE_CODE_EXECUTABLE"
-            },
-            &r.a.cli,
-        );
+        match r.a.exe.file_stem().and_then(|n| n.to_str()) {
+            Some("codex-acp") => { c.env("CODEX_PATH", &r.a.cli); }
+            Some("claude-agent-acp") => { c.env("CLAUDE_CODE_EXECUTABLE", &r.a.cli); }
+            // OpenCode allows everything unless told otherwise. This is its own way to be told, for one run.
+            _ if r.a.id == "opencode" => { c.env("OPENCODE_CONFIG_CONTENT", r#"{"permission":{"*":"ask"}}"#); }
+            _ => {}
+        }
         let (s, root, img, prompt) = (
             r.s.clone(),
             r.root.clone(),
@@ -169,6 +169,7 @@ impl Driver for Acp {
             )?;
             let mut phase = 1;
             let mut sid = V::Null;
+            let mut tools = Tools::default();
             loop {
                 let v = read(rd)?;
                 ensure!(v["jsonrpc"] == "2.0" && !s.stopped());
@@ -178,6 +179,10 @@ impl Driver for Acp {
                     let active = phase == 3 && p["sessionId"] == sid;
                     if id.is_null() {
                         if active && method == "session/update" {
+                            if tools.unasked(&s, &p["update"]) {
+                                s.emit(json!({"unasked":true}));
+                                return Err(s.blame("unasked"));
+                            }
                             update(&s, &p["update"]);
                         }
                         continue;
@@ -198,8 +203,18 @@ impl Driver for Acp {
                     send(w, json!({"jsonrpc":"2.0","id":id,"result":response}))?;
                     continue;
                 }
-                ensure!(id == phase && v.get("error").is_none());
+                // -32000 is the protocol's own number for "sign in first".
+                if v["error"]["code"] == -32000 || v["error"].is_object() && login(&v["error"].to_string()) {
+                    return Err(s.blame("signin"));
+                }
                 let result = &v["result"];
+                if id == MODE {
+                    ensure!(v.get("error").is_none());
+                    ask(w, &sid, &prompt, &img)?;
+                    phase = 3;
+                    continue;
+                }
+                ensure!(id == phase && v.get("error").is_none());
                 match phase {
                     1 => {
                         ensure!(result["protocolVersion"] == 1);
@@ -216,14 +231,15 @@ impl Driver for Acp {
                     2 => {
                         sid = result["sessionId"].clone();
                         ensure!(sid.as_str().is_some_and(|v| !v.is_empty()));
-                        let mut parts = vec![json!({"type":"text","text":prompt})];
-                        if !img.is_empty() {
-                            parts.push(json!({"type":"image","mimeType":"image/png","data":img}));
+                        match strict(&result["modes"]) {
+                            Ok(None) => ask(w, &sid, &prompt, &img)?,
+                            Ok(Some(mode)) => {
+                                send(w, call(MODE, "session/set_mode", json!({"sessionId":sid,"modeId":mode})))?;
+                                continue;
+                            }
+                            // It is set to work without asking, and has no other way.
+                            Err(()) => return Err(s.blame("unasked")),
                         }
-                        send(
-                            w,
-                            call(3, "session/prompt", json!({"sessionId":sid,"prompt":parts})),
-                        )?;
                     }
                     _ => {
                         ensure!(result["stopReason"].is_string());
@@ -231,6 +247,146 @@ impl Driver for Acp {
                     }
                 }
                 phase += 1;
+            }
+        })
+    }
+}
+const MODE: i32 = 90;
+fn ask(w: &mut dyn Write, sid: &V, prompt: &str, img: &str) -> Result<()> {
+    let mut parts = vec![json!({"type":"text","text":prompt})];
+    if !img.is_empty() {
+        parts.push(json!({"type":"image","mimeType":"image/png","data":img}));
+    }
+    send(w, call(3, "session/prompt", json!({"sessionId":sid,"prompt":parts})))
+}
+/// Words of a program that isn't signed in.
+fn login(said: &str) -> bool {
+    let said = said.to_lowercase();
+    ["/login", "not logged in", "log in", "sign in", "authentication required", "api key", "unauthorized"].iter().any(|w| said.contains(w))
+}
+/// An agent may stand in a mode that lets it work without a question. Then it is told to ask, if it knows such a mode.
+fn strict(modes: &V) -> Result<Option<String>, ()> {
+    let name = |v: &V| v.as_str().unwrap_or_default().to_lowercase().replace(['_', '-', ' '], "");
+    let loose = |m: &str| ["yolo", "bypass", "auto", "accept", "dontask", "full", "skip", "never"].iter().any(|w| m.contains(w));
+    if !loose(&name(&modes["currentModeId"])) {
+        return Ok(None);
+    }
+    let all = modes["availableModes"].as_array().ok_or(())?;
+    let pick = |want: &[&str]| all.iter().find(|m| want.contains(&name(&m["id"]).as_str())).and_then(|m| m["id"].as_str());
+    pick(&["default", "ask", "manual"]).map(|m| Some(m.into())).ok_or(())
+}
+/// What each tool call of an ACP agent is, so that one that changed something without a question is noticed. Reading,
+/// searching and thinking are its own affair, and the page says so before the start.
+#[derive(Default)]
+struct Tools(std::collections::HashMap<String, String>);
+impl Tools {
+    fn unasked(&mut self, s: &Session, u: &V) -> bool {
+        if !matches!(u["sessionUpdate"].as_str(), Some("tool_call" | "tool_call_update")) || self.0.len() > 4096 {
+            return self.0.len() > 4096;
+        }
+        let id = u["toolCallId"].as_str().unwrap_or_default().to_owned();
+        if let Some(kind) = u["kind"].as_str() {
+            self.0.insert(id.clone(), kind.into());
+        }
+        let harmless = matches!(self.0.get(&id).map(String::as_str), Some("read" | "search" | "think" | "switch_mode"));
+        u["status"] == "completed" && !harmless && !s.state.lock().unwrap().asked.contains(&id)
+    }
+}
+/// Codex through its own app-server. It reads by itself, in a sandbox that can't write, and asks before anything beyond.
+pub(super) struct Codex;
+impl Driver for Codex {
+    fn run(self, r: Run) -> Result<()> {
+        let c = r.command();
+        let (s, root, img, prompt) = (r.s.clone(), r.root.clone(), r.image.clone(), r.prompt.clone());
+        r.pipe(c, move |rd, w| {
+            let say = |w: &mut dyn Write, id: i32, method: &str, params: V| send(w, json!({"id":id,"method":method,"params":params}));
+            say(w, 1, "initialize", json!({"clientInfo":{"name":"kinlink","version":env!("CARGO_PKG_VERSION")}}))?;
+            let mut items = std::collections::HashMap::<String, V>::new();
+            let mut streamed = false;
+            loop {
+                let v = read(rd)?;
+                ensure!(!s.stopped());
+                let (id, p) = (&v["id"], &v["params"]);
+                let Some(method) = v["method"].as_str() else {
+                    if v["error"].is_object() {
+                        return Err(if login(&v["error"].to_string()) { s.blame("signin") } else { anyhow::anyhow!("refused") });
+                    }
+                    let result = &v["result"];
+                    match id.as_i64() {
+                        Some(1) => {
+                            send(w, json!({"method":"initialized"}))?;
+                            say(w, 2, "account/read", json!({}))?;
+                        }
+                        Some(2) => {
+                            if result["account"].is_null() && result["requiresOpenaiAuth"] != false {
+                                return Err(s.blame("signin"));
+                            }
+                            say(w, 3, "thread/start", json!({"cwd":root,"approvalPolicy":"untrusted","sandbox":"read-only","config":{"web_search":"disabled"}}))?;
+                        }
+                        Some(3) => {
+                            // An organisation may set other rules. Then this isn't what the owner was promised.
+                            if result["approvalPolicy"] != "untrusted" || result["sandbox"]["type"] != "readOnly" {
+                                return Err(s.blame("unasked"));
+                            }
+                            let mut input = vec![json!({"type":"text","text":prompt})];
+                            if !img.is_empty() {
+                                input.push(json!({"type":"image","url":format!("data:image/png;base64,{img}")}));
+                            }
+                            say(w, 4, "turn/start", json!({"threadId":result["thread"]["id"],"input":input}))?;
+                        }
+                        Some(4) => {}
+                        _ => bail!("unexpected answer"),
+                    }
+                    continue;
+                };
+                if !id.is_null() {
+                    let item = p["itemId"].as_str().unwrap_or_default().to_owned();
+                    let (kind, input) = match method {
+                        "item/commandExecution/requestApproval" => ("execute", json!({"command":p["command"],"cwd":p["cwd"],"reason":p["reason"]})),
+                        "item/fileChange/requestApproval" => ("edit", json!({"changes":items.get(&item).map(|i| &i["changes"]),"reason":p["reason"]})),
+                        _ => {
+                            send(w, json!({"id":id,"error":{"code":-32601,"message":"Unsupported"}}))?;
+                            continue;
+                        }
+                    };
+                    s.state.lock().unwrap().asked.insert(item);
+                    let shown = json!({"permission":{"title":kind,"kind":kind,"rawInput":input}});
+                    let yes = shown.to_string().len() < 65536 && s.ask(shown)? == "once";
+                    ensure!(!s.stopped());
+                    send(w, json!({"id":id,"result":{"decision":if yes { "accept" } else { "decline" }}}))?;
+                    continue;
+                }
+                let item = &p["item"];
+                match method {
+                    "item/agentMessage/delta" => if let Some(t) = p["delta"].as_str() {
+                        streamed = true;
+                        s.emit(json!({"text":t}))
+                    },
+                    "item/started" | "item/completed" => {
+                        let key = item["id"].as_str().unwrap_or_default();
+                        let asked = s.state.lock().unwrap().asked.contains(key);
+                        let kind = item["type"].as_str().unwrap_or_default();
+                        // A tool of the owner's own Codex settings, or a change that nobody was asked about.
+                        if !asked && (matches!(kind, "mcpToolCall" | "dynamicToolCall") || kind == "fileChange" && method == "item/completed" && item["status"] == "completed") {
+                            s.emit(json!({"unasked":true}));
+                            return Err(s.blame("unasked"));
+                        }
+                        match (kind, method) {
+                            ("fileChange", "item/started") => { items.insert(key.into(), item.clone()); }
+                            ("commandExecution", "item/started") => s.emit(json!({"tool":item["command"]})),
+                            ("agentMessage", "item/completed") if !std::mem::take(&mut streamed) => if let Some(t) = item["text"].as_str() { s.emit(json!({"text":t})) },
+                            _ => {}
+                        }
+                    }
+                    "turn/completed" => {
+                        let turn = &p["turn"];
+                        if turn["status"] == "completed" {
+                            return Ok(());
+                        }
+                        return Err(if login(&turn["error"].to_string()) { s.blame("signin") } else { anyhow::anyhow!("turn failed") });
+                    }
+                    _ => {}
+                }
             }
         })
     }
@@ -332,7 +488,7 @@ impl Driver for Claude {
                 let v = read(rd)?;
                 if unasked(&s, &v) {
                     s.emit(json!({"unasked":true}));
-                    bail!("a tool would run unasked");
+                    return Err(s.blame("unasked"));
                 }
                 match v["type"].as_str() {
                     Some("stream_event") => {
@@ -352,6 +508,9 @@ impl Driver for Claude {
                         partial = false
                     }
                     Some("result") => {
+                        if v["is_error"] == true && login(v["result"].as_str().unwrap_or_default()) {
+                            return Err(s.blame("signin"));
+                        }
                         ensure!(v["is_error"] != true && v["subtype"] == "success");
                         return Ok(());
                     }

@@ -138,6 +138,7 @@ function bridge([lang, theme, made]) {
       await page.evaluate(async ([to, more]) => {
         Object.assign(fix, { setup: false }, more);
         profile = await rpc("boot");
+        if (to === 6 && fix.host?.made?.ready !== false) settingsAt = "connection";
         await show(to);
       }, [to, more]);
       await idle();
@@ -268,6 +269,7 @@ function bridge([lang, theme, made]) {
     // Settings: offered with an own relay and none yet; afterwards updated and removed, each only after a yes.
     await load([6, {}]);
     assert.equal(await page.locator("#relay-maker .card").count(), 0);
+    await page.locator('.jumps [data-to="connection"]').click();
     await page.locator("#relay-settings select").selectOption("private");
     await see("What it creates there", "ما الذي سيُنشأ هناك");
     await snap("settings-offer");
@@ -275,6 +277,7 @@ function bridge([lang, theme, made]) {
     await idle();
     await see("Use the free relays and make an invite", "استخدم الخوادم المجانية وأنشئ دعوة");
     await load([6, { relay: `self_hosted(${URL_})`, host: madeHost({ old: true }) }]);
+    await page.locator('.jumps [data-to="connection"]').click();
     await snap("settings-made", "#relay-settings");
     for (const [task, open, sure, enYes, arYes, done] of [
       ["make", ["Update my relay", "حدّث خادمي"], "update", "Update it", "حدّثه", ["Your relay is up to date", "خادمك محدّث"]],

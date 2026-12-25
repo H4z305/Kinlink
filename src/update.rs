@@ -410,7 +410,7 @@ mod tests {
         assert!(
             version("1.2").is_err()
                 && version("1.2.x").is_err()
-                && version("10.0.1").unwrap() > version("9.9.9").unwrap()
+                && version("10.0.1").unwrap() > version("9.9.9").unwrap() && version("0.10.0").unwrap() > version("0.9.0").unwrap()
         );
     }
     #[tokio::test]

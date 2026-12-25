@@ -543,6 +543,8 @@ function sandboxPanel() {
     ),
     effect,
   );
+  // What needs an open sandbox isn't there before one is.
+  const own = cls(el("div", el("b", t("Run your own commands", "شغّل أوامرك")), tools), "box-step"), ends = actions(stop, keepIt);
   const node = card(
     t("Sandbox", "البيئة المعزولة"),
     {
@@ -554,12 +556,13 @@ function sandboxPanel() {
       tone: "sandbox",
     },
     boxReady(true),
-    cls(el("div", el("b", t("Run your own commands", "شغّل أوامرك")), tools), "box-step"),
-    actions(stop, keepIt),
+    own,
+    ends,
   );
   return onBox(node, () => {
     const ready = presenceOn() && BOX.files && !BOX.broken;
-    run.disabled = !ready;
-    tools.classList.toggle("locked", !ready);
+    run.disabled = own.hidden = !ready;
+    // An open one can always be ended, also when its files are broken or a command hangs.
+    ends.hidden = !presenceOn() && !BOX.files;
   });
 }

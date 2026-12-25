@@ -293,8 +293,8 @@ async function askSwitch(list) {
   done.setAttribute("role", "status");
   // The point ends the code: a field of one line drops the line breaks.
   const words = t(
-    `I changed how my Kinlink connects. Please open Kinlink, choose Pairing, and paste this whole message there:\n${code}.\nIf your Kinlink is older than 0.9: open Settings, Connection, and choose “${older}”.`,
-    `غيّرت طريقة اتصال Kinlink عندي. افتح Kinlink ثم صفحة الإقران والصق هذه الرسالة كلها:\n${code}.\nإن كان إصدارك أقدم من 0.9 فافتح الإعدادات ثم الاتصال واختر «${older}».`,
+    `I changed how my Kinlink connects. Please open Kinlink, choose Pairing, and paste this whole message there:\n${code}.\nIf your Kinlink is older than 0.9 and says the code is wrong: open Settings, find Connection, choose “${older}”, and press Apply. That is all.`,
+    `غيّرت طريقة اتصال Kinlink عندي. افتح Kinlink ثم صفحة الإقران والصق هذه الرسالة كلها:\n${code}.\nإن كان إصدارك أقدم من 0.9 وقال إن الرمز خاطئ فافتح الإعدادات ثم الاتصال واختر «${older}» واضغط تطبيق. هذا كل شيء.`,
   );
   const send = button(t("Copy the message", "نسخ الرسالة"), async () => {
     // They get in only if this relay knows them, so that goes along with asking.
@@ -320,6 +320,7 @@ async function askSwitch(list) {
   if (!d.open) d.showModal();
 }
 /// Two ways out of "you connect in different ways": follow them, or ask them to follow.
+/// The first way changes this PC with one click and needs no message. The second keeps this PC as it is, for one message.
 async function fixWay(f) {
   const p = await rpc("switch", "last", f.id).catch(() => null);
   if (!p?.way?.theirs || p.way.match) return askSwitch([f]);
@@ -327,9 +328,10 @@ async function fixWay(f) {
   d.replaceChildren(
     el("h2", t(["You and ", who(f.alias), " connect in different ways"], ["تتصل أنت و", who(f.alias), " بطريقتين مختلفتين"])),
     planBody(p),
+    help(t("Did you change on purpose, and your friend stayed behind? Then bring them over: you send one message, and nothing changes here.", "هل غيّرت طريقتك عن قصد وبقي صديقك على القديمة؟ انقله إليك إذًا: ترسل رسالة واحدة ولا يتغير شيء هنا.")),
     actions(
       button(t("Cancel", "تراجع"), () => d.close(), "quiet"),
-      button(t(["Ask ", who(f.alias), " to switch"], ["اطلب من ", who(f.alias), " التغيير"]), () => askSwitch([f])),
+      button(t(["Bring ", who(f.alias), " over to mine"], ["انقل ", who(f.alias), " إلى طريقتي"]), () => askSwitch([f])),
       button(sameWay(f.alias), takeUp("follow", f.id, p), "primary", ["Couldn't switch. Check the network and try again.", "تعذّر التغيير. تحقق من الشبكة وحاول مرة أخرى."]),
     ),
   );

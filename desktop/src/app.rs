@@ -655,8 +655,21 @@ async fn answer(
             return tokio::task::spawn_blocking(move || native::pick_folder(hwnd))
                 .await.map_err(|_| NO)?.map_err(word);
         }
-        return tokio::task::spawn_blocking(move || workers::request(&args[1..]))
+        let home = profile.home.clone();
+        return tokio::task::spawn_blocking(move || workers::request(&home, &args[1..]))
             .await.map_err(|_| NO)?.map_err(word);
+    }
+    if args.first().is_some_and(|s| s == "ais") {
+        let front = window.is_focused().unwrap_or(false) || cfg!(feature = "ui-test") && std::env::var_os("KINLINK_TEST_FRONT").is_some();
+        if window.label() != "main" || !front { return Err(NO); }
+        // The owner picks a program in Windows' own dialog. A path typed by the page is never taken for that.
+        if args.len() == 4 && args[1] == "add" {
+            let hwnd = window.hwnd().map_err(|_| NO)?.0 as isize;
+            let picked = tokio::task::spawn_blocking(move || native::pick_file(hwnd, native::PROGRAMS)).await.map_err(|_| NO)?.map_err(word)?;
+            let Some(path) = picked.as_str() else { return Ok(picked) };
+            args.push(path.into());
+        }
+        return kinlink_core::ais::window(&profile.home, &args[1..]).await.map_err(word);
     }
     if args.first().is_some_and(|s| s == "board") {
         // The test binary may run behind whatever the person at this PC is doing.

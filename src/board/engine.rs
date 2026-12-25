@@ -508,7 +508,7 @@ fn command(s: &Shared, home: &Path, a: &[&str]) -> Result<Value> {
             let agents = if *how == "on" { Cli::find().and_then(|c| c.agents()).map_err(|_| anyhow!("orca"))? } else { vec![] };
             link::set(home, |c| {
                 c.tell = *how == "on" && c.works == "yes";
-                c.agents = agents.into_iter().map(|a| a.0).filter(|a| orca::KINDS.contains(&a.as_str())).collect();
+                c.agents = agents.into_iter().map(|a| a.0).filter(|a| ais::kinds().any(|k| k == a)).collect();
             })?;
             Ok(json!(true))
         }
@@ -523,7 +523,6 @@ fn command(s: &Shared, home: &Path, a: &[&str]) -> Result<Value> {
             ensure!(agents.len() <= 40 && agents.iter().all(|a| name(a, 32)));
             suggest(home, class, title, &agents)
         }
-        ["connect", who, how] => link::connect(home, who, how),
         _ => bail!("unknown board command"),
     }
 }

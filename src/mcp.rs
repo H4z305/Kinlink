@@ -185,6 +185,9 @@ fn tools(targets: &[String]) -> Value {
     }
     json!({"tools":list})
 }
+/// Who may ask: the AIs Kinlink can be a tool of, by the names in `ais.rs`.
+pub(crate) const CALLERS: [&str; 11] =
+    ["claude", "codex", "gemini", "antigravity", "copilot", "opencode", "hermes", "cursor", "lmstudio", "claude-app", "cursor-app"];
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Call {
@@ -200,7 +203,7 @@ fn empty() -> Value {
 impl State {
     pub(crate) fn mcp(&mut self, caller: &str, input: &str) -> Result<Value> {
         ensure!(
-            matches!(caller, "codex" | "claude" | "orca"),
+            caller == "orca" || CALLERS.contains(&caller),
             "invalid client"
         );
         let mut targets = self

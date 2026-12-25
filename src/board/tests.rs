@@ -319,25 +319,6 @@ fn a_board_works_without_orca() {
     assert!(w.calls().is_empty());
 }
 #[test]
-fn kinlink_joins_the_agents_and_leaves_again() {
-    let w = World::new();
-    for who in ["claude", "codex"] {
-        let v = w.say(&["connect", who, "look"]).unwrap();
-        assert!(v["state"] == "absent" && v["add"].as_str().unwrap().contains(" kinlink -- ") && v["add"].as_str().unwrap().contains(&format!("mcp {who}")));
-        assert_eq!(w.say(&["connect", who, "remove"]).unwrap()["ok"], false);
-        assert_eq!(w.say(&["connect", who, "add"]).unwrap()["state"], "ours");
-        assert_eq!(w.say(&["connect", who, "remove"]).unwrap()["state"], "absent");
-        // An entry of that name that someone else made stays as it is.
-        std::fs::write(w.tools.path().join(format!("mcp-{who}.txt")), "something else").unwrap();
-        for how in ["add", "remove"] {
-            let v = w.say(&["connect", who, how]).unwrap();
-            assert!(v["state"] == "other" && v["ok"] == false);
-        }
-    }
-    assert!(w.say(&["connect", "gemini", "add"]).is_err());
-    assert_eq!(link::lines(&w.home, "claude").0[..6], ["mcp", "add", "--transport", "stdio", "--scope", "user"]);
-}
-#[test]
 fn friends_hear_of_it_only_when_the_owner_says_so() {
     let w = World::new();
     let ask = |trust, new| { let mut s = w.s.lock().unwrap(); s.peers.get_mut("peer").unwrap().trust = trust; s.told("peer", new) };

@@ -77,11 +77,15 @@ const pages = [
   ["boards","Boards","اللوحات","Turn agreed steps into work: agents in your Orca, you, or a friend.","حوّل الخطوات المتفق عليها إلى عمل ينجزه وكلاؤك في Orca أو أنت أو صديقك."],
   ["things","My projects","مشاريعي","The projects and skills on this PC, in one place. Only you see this list.","المشاريع والمهارات الموجودة على هذا الجهاز في مكان واحد. لا يرى هذه القائمة غيرك."],
   ["home","Home","الرئيسية","Your projects, what is running, and what waits for you.","مشاريعك، وما يعمل الآن، وما ينتظرك."],
+  ["ais","My AIs","أدواتي الذكية","Every AI found on this PC, and what Kinlink can do with each one. Only you see this list.","كل أداة ذكية وُجدت على هذا الجهاز، وما يستطيع Kinlink فعله مع كل منها. لا يرى هذه القائمة غيرك."],
 ];
 // Sidebar order. Indexes stay stable because tour.js and older pages call show(n).
-const NAV = [0, 16, 15, 7, 1, 2, 9, 13, 14, 10, 3, 4, 11, 12, 5, 8, 6];
+const NAV = [0, 16, 15, 10, 14, 2, 3, 9];
+/// Everything else, one click further. Settings has its own place at the bottom.
+const MORE = [[17, 13, 7], [1, 4, 11, 12], [5, 8, 0]];
+const SETTINGS_PAGE = 6;
 const MAJLIS_PAGE = 9;
-const NAV_ICON = { setup: "start", feedback: "send", home: "box", things: "folder" };
+const NAV_ICON = { setup: "start", feedback: "send", things: "folder" };
 let page = 0,
   profile,
   link,
@@ -149,7 +153,7 @@ const E = {
     "تعذّر حفظ مستوى الثقة. حدّث الصفحة وحاول مرة أخرى.",
   ],
   revoke: [
-    "Couldn't revoke. Refresh and try again.",
+    "Couldn't unpair. Refresh and try again.",
     "تعذّر إلغاء الإقران. حدّث الصفحة وحاول مرة أخرى.",
   ],
   decide: [
@@ -188,24 +192,44 @@ function applyTheme() {
 }
 function chrome() {
   rpc("tray", ar ? "ar" : "en").catch(() => {});
-  const focused = document.activeElement?.dataset?.k;
+  const focused = document.activeElement?.closest("#more") ? "nav-more" : document.activeElement?.dataset?.k;
   root.lang = ar ? "ar-u-nu-latn" : "en-u-nu-latn";
   root.dir = ar ? "rtl" : "ltr";
   applyTheme();
-  $("nav").replaceChildren(
-    ...NAV.filter((i) => i !== 0 || !wzDone() || page === 0).map((i) => {
-      const [key, en, a] = pages[i];
-      const b = button(el("span", t(en, a)), () => show(i), "", E.page, null);
-      b.className = "nav-item";
-      b.prepend(icon(NAV_ICON[key] || key));
-      b.dataset.k = "nav-" + key;
-      b.disabled = i !== 0 && !profile?.id;
-      if (i === page) b.setAttribute("aria-current", "page");
-      if (key === "majlis") markInvite(b);
-      if (key === "friends") markNav(b, askWaiting, t("A friend asks for your trust", "صديق يطلب ثقتك"));
-      return b;
-    }),
-  );
+  const item = (i) => {
+    const [key, en, a] = pages[i];
+    const b = button(el("span", t(en, a)), null, "", null, null);
+    b.className = "nav-item";
+    b.prepend(icon(NAV_ICON[key] || key));
+    b.dataset.k = "nav-" + key;
+    b.disabled = i !== 0 && !profile?.id;
+    b.onclick = () => {
+      if (i === SETTINGS_PAGE && page !== i) settingsAt = "";
+      $("#more")?.hidePopover();
+      void act(() => show(i), E.page, true);
+    };
+    if (i === page) b.setAttribute("aria-current", "page");
+    if (key === "majlis") markInvite(b);
+    if (key === "friends") markNav(b, askWaiting, t("A friend asks for your trust", "صديق يطلب ثقتك"));
+    return b;
+  };
+  const main = NAV.filter((i) => i !== 0 || !wzDone() || page === 0);
+  const more = button(el("span", t("More", "المزيد")), null, "", null, "more");
+  more.className = "nav-item";
+  more.onclick = null;
+  more.dataset.k = "nav-more";
+  more.disabled = !profile?.id;
+  const panelMore = $("#more") ?? cls(el("div"), "more");
+  panelMore.id = "more";
+  panelMore.popover = "auto";
+  panelMore.replaceChildren(...MORE.map((g) => cls(el("div", ...g.filter((i) => !main.includes(i)).map(item)), "more-group")));
+  more.popoverTargetElement = panelMore;
+  const settingsItem = item(SETTINGS_PAGE);
+  // The page the owner is on is always named here, also when it lives under More.
+  const here = main.includes(page) || page === SETTINGS_PAGE ? null : item(page);
+  if (here) here.classList.add("nav-under");
+  $("nav").replaceChildren(...main.map(item), more, ...(here ? [here] : []));
+  if (!panelMore.isConnected) $(".rail").append(panelMore);
   $(".page").classList.toggle("wide", page === MAJLIS_PAGE || page === WORKERS_PAGE || page === 13);
   const lang = button(
     el("span", t("العربية", "English")),
@@ -218,21 +242,22 @@ function chrome() {
     null,
     "globe",
   );
+  lang.onclick = () => ((ar = !ar), (localStorage.lang = ar ? "ar" : "en"), act(() => show(page), E.page, true));
   lang.className = "lang";
   lang.lastChild.lang = ar ? "en" : "ar";
   lang.dataset.k = "lang";
-  const themeLabel = cls(el("span", t("Theme", "المظهر")), "pref-label");
-  themeLabel.id = "theme-label";
   const seg = cls(
     el(
       "div",
       ...[
-        ["light", "Light", "فاتح"],
-        ["dark", "Dark", "داكن"],
-        ["system", "Match Windows", "حسب ويندوز"],
-      ].map(([key, en, a]) => {
-        const b = el("button", t(en, a));
+        ["light", "Light", "فاتح", "sun"],
+        ["dark", "Dark", "داكن", "moon"],
+        ["system", "Match Windows", "حسب ويندوز", "screen"],
+      ].map(([key, en, a, ico]) => {
+        const b = el("button", icon(ico, 16));
         b.type = "button";
+        b.title = t(en, a);
+        b.setAttribute("aria-label", t(en, a));
         b.dataset.k = "theme-" + key;
         b.setAttribute("aria-pressed", String(theme === key));
         b.onclick = () => {
@@ -247,8 +272,8 @@ function chrome() {
     "seg",
   );
   seg.setAttribute("role", "group");
-  seg.setAttribute("aria-labelledby", "theme-label");
-  $("footer").replaceChildren(lang, themeLabel, seg);
+  seg.setAttribute("aria-label", t("Theme", "المظهر"));
+  $("footer").replaceChildren(settingsItem, cls(el("div", lang, seg), "rail-prefs"));
   const [, en, a, len, lar] = pages[page];
   const refresh = button(
     t("Refresh", "تحديث"),
@@ -282,8 +307,11 @@ async function openScreen(name) {
   panel.inert = false;
   if (name === "circle") $("#circle-ask")?.focus();
 }
+let settingsAt = "";
 let releasedHits = [], releasedMisses = [];
 async function show(i) {
+  // The owner has gone elsewhere since. What an earlier action wanted to show no longer matters.
+  if (left) return;
   if (i !== 3) releasedHits = releasedMisses = [];
   clearTimeout(timer);
   clearInterval(tick);
@@ -301,14 +329,13 @@ async function show(i) {
   const frag = document.createDocumentFragment();
   try {
     if (i === 0) wizHead = null;
-    await [setup, pairing, friends, decisions, shelf, doctor, settings, workspace, feedbackPage, majlisPage, workersPage, mediaPage, voicePage, projectsPage, boardsPage, thingsPage, homePage][i](
+    await [setup, pairing, friends, decisions, shelf, doctor, settings, workspace, feedbackPage, majlisPage, workersPage, mediaPage, voicePage, projectsPage, boardsPage, thingsPage, homePage, aisPage][i](
       frag,
       r,
     );
     if (r === revision) {
       panel.replaceChildren(frag);
       chrome();
-      void orcaAsk(r);
     }
   } catch (e) {
     if (r === revision)
@@ -1334,7 +1361,7 @@ function resumeDialog(f) {
       ),
       help(
         t(
-          "Not sure why it happened? Ask them first, or revoke the pairing.",
+          "Not sure why it happened? Ask them first, or unpair.",
           "لا تعرف السبب؟ اسأله أولًا، أو ألغِ الإقران.",
         ),
       ),
@@ -1438,7 +1465,7 @@ async function friends(out, r) {
     );
     const level = select(t("Trust", "مستوى الثقة"), LEVELS, f.trust);
     const revoke = button(
-      t("Revoke", "إلغاء الإقران"),
+      t("Unpair", "إلغاء الإقران"),
       () => unpairDialog(f),
       "danger push",
       E.revoke,
@@ -2434,7 +2461,6 @@ async function settings(out) {
   const section = (id, title, opts, ...body) => {
     const n = card(title, opts, ...body);
     n.id = "set-" + id;
-    n.dataset.jump = opts.jump || title;
     return n;
   };
   const bar = cls(
@@ -2505,7 +2531,7 @@ async function settings(out) {
       section(
         "history",
         t("Phone approvals and history", "موافقات الجوال والسجل"),
-        { jump: t("Phone and history", "الجوال والسجل") },
+        {},
         grid(cap, days, routineDays),
         help(
           t(
@@ -2517,7 +2543,7 @@ async function settings(out) {
       section(
         "pc",
         t("Kinlink on this PC", "Kinlink على هذا الجهاز"),
-        { jump: t("This PC", "هذا الجهاز") },
+        {},
         grid(appearance, lang),
         cls(el("div", tray.n, hide.n, autostart.n, elauncher.n), "toggles"),
       ),
@@ -2648,16 +2674,24 @@ async function settings(out) {
     actions(apply),
   );
   relay.id = "relay-settings";
-  const jump = (n, id, name) => {
-    n.id ||= "set-" + id;
-    n.dataset.jump = name;
-    return n;
-  };
-  jump(relay, "", t("Connection", "الاتصال"));
-  out.append(relay, relayMaker(), jump(await orcaSettings(), "orca", "Orca"), jump(bringCard(), "things", t("My projects", "مشاريعي")), jump(majlisSettings(), "majlis", t("Majlis", "المجلس")), jump(await updatesCard(), "updates", t("Updates", "التحديثات")));
+  const part = (name, ...nodes) => nodes.map((n) => ((n.dataset.part = name), n));
+  part("you", ...form.querySelectorAll("#set-you"));
+  part("alerts", ...form.querySelectorAll("#set-alerts"));
+  part("phone", ...form.querySelectorAll("#set-history"));
+  part("pc", ...form.querySelectorAll("#set-pc"));
+  const about = await aboutCard(), orcaCard = await orcaSettings();
+  about.id = "set-about";
+  orcaCard.id = "set-orca";
+  out.append(
+    ...part("connection", relay, relayMaker()),
+    ...part("ais", aisCard(), orcaCard),
+    ...part("things", bringCard()),
+    ...part("majlis", majlisSettings()),
+    ...part("about", await updatesCard()),
+  );
   if (!wiz) await loadWizard();
   out.append(
-    card(
+    ...part("about", card(
       t("Get started", "البدء"),
       {
         tag: wzDone() ? pill(t("Setup finished", "اكتمل الإعداد"), "good") : pill(t("Setup not finished", "لم يكتمل الإعداد"), "warn"),
@@ -2670,7 +2704,7 @@ async function settings(out) {
         button(t("Open Get started", "فتح صفحة البدء"), () => show(0), "", E.page, "start"),
         button(t("Run setup again", "أعد الإعداد"), () => wizResume(1), "quiet", E.page),
       ),
-    ),
+    )),
   );
   const reset = (action, title) =>
     button(
@@ -2695,7 +2729,7 @@ async function settings(out) {
       "danger",
     );
   out.append(
-    card(
+    ...part("phone", card(
       t("Telegram", "تيليجرام"),
       {
         tag: pill(
@@ -2716,29 +2750,40 @@ async function settings(out) {
           ? reset("remove", t("Remove token", "حذف الرمز"))
           : null,
       ),
-    ),
-    card(
+    )),
+    ...part("pc", card(
       t("Your data", "بياناتك"),
       { sub: t("Everything Kinlink keeps is in this folder on this PC.", "كل ما يحفظه Kinlink موجود في هذا المجلد على جهازك.") },
       code(data.home),
       actions(button(t("Open folder", "فتح المجلد"), () => rpc("folder"))),
-    ),
-    jump(await aboutCard(), "about", t("About", "حول")),
+    )),
+    ...part("about", about),
   );
-  const index = cls(
-    el(
-      "div",
-      ...[...out.querySelectorAll("[data-jump]")].map((n) => {
-        const b = button(n.dataset.jump, () => n.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
-        b.className = "jump";
-        return b;
-      }),
-    ),
-    "jumps",
-  );
+  // One section at a time. All of them are there, so a change in one isn't lost by looking at another.
+  const names = [
+    ["you", t("Availability", "التفرّغ")], ["alerts", t("Notifications", "الإشعارات")], ["phone", t("Phone", "الجوال")], ["pc", t("This PC", "هذا الجهاز")],
+    ["connection", t("Connection", "الاتصال")], ["ais", t("AIs", "الأدوات الذكية")], ["things", t("My projects", "مشاريعي")], ["majlis", t("Majlis", "المجلس")], ["about", t("Updates and about", "التحديثات وحول")],
+  ];
+  const parts = [...out.querySelectorAll("[data-part]")], tabs = names.map(([key, name]) => {
+    const b = el("button", name);
+    b.type = "button";
+    b.className = "jump";
+    b.dataset.to = key;
+    b.onclick = () => pick(key);
+    return b;
+  });
+  const pick = (key) => {
+    settingsAt = names.some((n) => n[0] === key) ? key : "you";
+    for (const n of parts) n.classList.toggle("elsewhere", n.dataset.part !== settingsAt);
+    for (const b of tabs) b.toggleAttribute("aria-current", b.dataset.to === settingsAt);
+    form.classList.toggle("elsewhere", !form.querySelector("[data-part]:not(.elsewhere)") && !bar.classList.contains("dirty"));
+  };
+  const index = cls(el("div", ...tabs), "jumps");
   index.setAttribute("role", "navigation");
-  index.setAttribute("aria-label", t("On this page", "في هذه الصفحة"));
+  index.setAttribute("aria-label", t("Settings sections", "أقسام الإعدادات"));
   out.prepend(index);
+  // A relay that was left half made is the one thing here that can't wait to be found.
+  pick(settingsAt || (host.made && !host.made.ready ? "connection" : "you"));
 }
 
 // Snooze menus close on an outside click or Escape, like any menu.

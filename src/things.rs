@@ -289,9 +289,13 @@ fn skill_places() -> Vec<PathBuf> {
 /// Likely folders of projects, by fixed names. Only whether they exist is looked at.
 fn suggest(home: &Path) -> Vec<String> {
     let setup = fs::read(home.join("workspace.json")).ok().and_then(|b| outside::json::<Value>(&b).ok()).and_then(|v| v["root"].as_str().map(PathBuf::from));
-    let usual = user().into_iter().flat_map(|h| ["Projects", "source\\repos", "repos", "code", "dev", "GitHub", "git", "src", "workspace"].map(|d| h.join(d)));
+    const USUAL: [&str; 14] = ["AI Workspace", "Projects", "source\\repos", "repos", "code", "dev", "GitHub", "git", "src", "workspace",
+        "Documents\\GitHub", "Documents\\Projects", "Desktop\\Projects", "OneDrive\\Projects"];
+    let usual = user().into_iter().flat_map(|h| USUAL.map(|d| h.join(d)));
+    // Many keep their work at the top of a drive. Only these names are looked for, on the drives this PC has built in.
+    let top = if test_home().is_some() { vec![] } else { ["C:\\", "D:\\", "E:\\"].iter().flat_map(|d| ["Projects", "dev", "code", "repos", "src", "work"].map(|n| Path::new(d).join(n))).collect() };
     let mut out: Vec<String> = vec![];
-    for p in setup.into_iter().chain(usual) {
+    for p in setup.into_iter().chain(usual).chain(top) {
         let s = p.to_string_lossy().into_owned();
         if root(&s, user().as_deref()).is_ok() && !out.iter().any(|o| under(&s, o)) {
             out.push(s);

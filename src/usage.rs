@@ -320,19 +320,24 @@ fn span(s: &str, key: &str) -> (usize, Option<std::ops::Range<usize>>) {
 }
 /// The settings with another status line, or none. Every other character stays as it was.
 fn with_line(old: &str, line: Option<&Value>) -> Result<String> {
+    with_key(old, "statusLine", line.map(serde_json::to_string).transpose()?.as_deref())
+}
+/// A JSON object with another value under one key, or without the key. Every other character stays as it was.
+pub(crate) fn with_key(old: &str, key: &str, raw: Option<&str>) -> Result<String> {
     let text = if old.trim().is_empty() { "{}" } else { old };
     let mut want: serde_json::Map<String, Value> = outside::text(text.trim_start_matches('\u{feff}'))?;
-    let (open, at) = span(text, "statusLine");
-    let out = match (line, at) {
-        (Some(v), Some(r)) => format!("{}{}{}", &text[..r.start], serde_json::to_string(v)?, &text[r.end..]),
+    let name = serde_json::to_string(key)?;
+    let (open, at) = span(text, key);
+    let out = match (raw, at) {
+        (Some(v), Some(r)) => format!("{}{v}{}", &text[..r.start], &text[r.end..]),
         (Some(v), None) => {
             let comma = if want.is_empty() { "\n" } else { "," };
-            format!("{}\n  \"statusLine\": {}{comma}{}", &text[..open], serde_json::to_string(v)?, &text[open..])
+            format!("{}\n  {name}: {v}{comma}{}", &text[..open], &text[open..])
         }
         (None, None) => text.to_owned(),
         (None, Some(r)) => {
             // The key goes with its value and one comma: the one after it, or else the one before.
-            let key = text[..r.start].rfind("\"statusLine\"").ok_or(anyhow!("escaped key"))?;
+            let key = text[..r.start].rfind(&name).ok_or(anyhow!("escaped key"))?;
             let after = text[r.end..].trim_start();
             let (mut from, mut to) = (key, r.end);
             if let Some(rest) = after.strip_prefix(',') {
@@ -346,13 +351,17 @@ fn with_line(old: &str, line: Option<&Value>) -> Result<String> {
             format!("{}{}", &text[..from], &text[to..])
         }
     };
-    match line {
-        Some(v) => want.insert("statusLine".into(), v.clone()),
-        None => want.remove("statusLine"),
+    match raw {
+        Some(v) => want.insert(key.into(), outside::text(v)?),
+        None => want.remove(key),
     };
     // Proof that nothing else moved, before anything is written.
     ensure!(outside::text::<serde_json::Map<String, Value>>(out.trim_start_matches('\u{feff}'))? == want, "settings");
     Ok(out)
+}
+/// The text of the value under one key.
+pub(crate) fn under_key<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    span(text, key).1.map(|r| &text[r])
 }
 fn ours(command: &str) -> bool {
     command.contains("kl.exe --home ") && command.contains(" claude-usage")

@@ -82,11 +82,9 @@ async function orcaAnswer(how) {
   await boardCall("works", how);
   ORCA.works = how;
 }
-async function orcaAsk(r) {
-  $(".orca-ask")?.remove();
-  if (page !== 7 || !wiz || wiz.status === "active") return;
-  await orcaLoad();
-  if (!ORCA.loaded || ORCA.works !== "" || r !== revision) return;
+/// On Home, until it has an answer. Someone who is still setting up is asked there.
+function orcaAsk() {
+  if (!ORCA.loaded || ORCA.works !== "" || !wzDone()) return null;
   const box = cls(el("aside"), "star-ask orca-ask");
   const done = (how) => async () => {
     await orcaAnswer(how);
@@ -101,7 +99,7 @@ async function orcaAsk(r) {
       : t("Kinlink can run agreed steps there.", "يستطيع Kinlink تشغيل الخطوات المتفق عليها فيه.")),
     actions(...ORCA_ANSWERS().map(([k, name]) => button(name, done(k), k === "yes" && ORCA.found ? "primary" : ""))),
   );
-  panel.after(box);
+  return box;
 }
 
 /* The list */
@@ -180,7 +178,7 @@ async function boardView(out, r) {
   };
   setTimeout(look, 3000);
 }
-const orcaKind = (id) => ({ claude: "Claude", codex: "Codex", gemini: "Gemini", antigravity: "Antigravity", copilot: "Copilot", cursor: "Cursor", opencode: "OpenCode", grok: "Grok", pi: "Pi", muse: "Muse" })[id] ?? id;
+const orcaKind = (id) => AI_NAMES[id] ?? String(id);
 const whoLine = (s, b) => s.friend ? [b.friend_name ? text(b.friend_name) : t("Your friend", "صديقك")] : s.orca ? [ltr([orcaKind(s.agent), s.model, s.effort].filter(Boolean).join(" · "))] : [t("You", "أنت")];
 /// The words a worker gets, to the letter: `text` would write other digits as 0 to 9.
 const exactWords = (s) => cls(el("pre", Object.assign(el("bdi", s.text), { dir: "auto" })), "bd-exact");
@@ -194,6 +192,9 @@ function boardLive(root, b, draw) {
     if (s.friend ? !s.task : !s.orca) {
       if (["ready", "waiting"].includes(s.now) && s.deps.every((d) => b.steps[d].now === "done"))
         acts.push(button(s.friend ? t("They finished it", "أنجزها صديقي") : t("I finished it", "أنجزتها"), () => call("tick", b.id, s.id, "done"), s.friend ? "" : "primary", null, "check"));
+      // The step's own words and the board's folder, ready to look over on the Workers page. Nothing starts from here.
+      if (!s.friend && !s.orca && ["ready"].includes(s.now))
+        acts.push(button(t("Give it to an AI here", "أعطه لأداة ذكية هنا"), () => ((WK.form = { ...WK.form, prompt: s.text, dir: b.place?.path?.replaceAll("/", "\\") || WK.form.dir || "" }), (WK.open = "new"), show(WORKERS_PAGE)), "quiet", E.page, "ais"));
       if (s.now === "done" && !b.steps.some((o) => o.deps.includes(i) && !["waiting", "ready", "held"].includes(o.now)))
         acts.push(button(t("Not done after all", "لم تتم بعد"), () => call("tick", b.id, s.id, "open"), "quiet"));
     }
@@ -485,41 +486,10 @@ async function orcaSettings() {
       t(". Never names, folders, projects, numbers or usage.", ". ولا يرون أسماء ولا مجلدات ولا مشاريع ولا أعدادًا ولا استهلاكًا."),
     ]);
     tell.i.onchange = () => act(async () => { try { await boardCall("tell", tell.i.checked ? "on" : "off"); } finally { await draw(); } }, ["Orca must be running for this.", "يجب أن يكون Orca مفتوحًا لهذا."]);
-    body.append(tell.n, el("h3", t("Kinlink as a tool of your agents", "Kinlink أداةً لوكلائك")), hint(t(
-      "Agents in Orca can then search your shelf and prepare messages for you to check. They can't send, pair or approve anything.",
-      "عندها يستطيع الوكلاء في Orca البحث في رفّك وتجهيز رسائل تراجعها أنت، ولا يستطيعون إرسال شيء أو الاقتران أو الاعتماد.",
-    ), "muted"));
-    for (const who of ["claude", "codex"].filter((w) => !v.agents.length || v.agents.some((a) => a.id === w))) body.append(connector(who));
-    body.append(el("details", el("summary", t("Other agents", "وكلاء آخرون")), hint(t("Add Kinlink in Orca's MCP settings by hand, with the program and the arguments shown for Claude above.", "أضف Kinlink يدويًا من إعدادات MCP في Orca، بالبرنامج والوسائط الظاهرة أعلاه لدى Claude."))));
+    body.append(tell.n);
   };
   await draw();
   return c;
-}
-/// One agent program: whether Kinlink is among its tools, the exact change, and the way back.
-function connector(who) {
-  const box = cls(el("div"), "bd-connect");
-  const draw = async (how = "look") => {
-    box.replaceChildren(spinner([orcaKind(who), "…"]));
-    let v;
-    try { v = await boardCall("connect", who, how); } catch { v = { state: "slow" }; }
-    if (how === "test") { await draw(); return v.works ? say(t(`Kinlink answered as ${orcaKind(who)} would hear it.`, `ردّ Kinlink كما سيسمعه ${orcaKind(who)}.`)) : say(t("Kinlink didn't answer. Open the Doctor page.", "لم يردّ Kinlink. افتح صفحة الفحص."), true); }
-    if (v.ok === false) say(t("That didn't work. Nothing was changed.", "لم تنجح العملية، ولم يتغير شيء."), true);
-    const [words, tone] = { ours: [t("Added", "مضاف"), "good"], absent: [t("Not added", "غير مضاف"), ""], other: [t("Another entry", "إدخال آخر"), "warn"], no_agent: [t("Not on this PC", "غير موجود على هذا الجهاز"), ""] }[v.state] ?? [t("No answer", "لا رد"), "warn"];
-    box.replaceChildren(
-      cls(el("div", el("b", orcaKind(who)), pill(words, tone)), "bd-title"),
-      ...(v.state === "absent" ? [
-        help([orcaKind(who), t(" keeps this list itself, and Orca starts the same program. This is the exact command:", " يحتفظ بهذه القائمة بنفسه، وOrca يشغّل البرنامج ذاته. هذا هو الأمر كما سيُنفّذ:")]),
-        cls(el("pre", text(v.add, true)), "bd-exact"),
-        actions(button([t("Add to ", "إضافة إلى "), orcaKind(who)], () => draw("add"), "primary")),
-      ] : v.state === "ours" ? [
-        help([t("New chats have it. Undo runs ", "تجده المحادثات الجديدة. التراجع ينفّذ "), code(v.remove), "."]),
-        actions(button(t("Test it", "اختباره"), () => draw("test")), button(t("Undo", "تراجع"), () => draw("remove"), "quiet", null, "undo")),
-      ] : v.state === "other" ? [help(t("There is an entry named kinlink that this Kinlink didn't make. It stays as it is.", "يوجد إدخال باسم kinlink لم يضفه هذا البرنامج، ويبقى كما هو."))]
-        : v.state === "slow" ? [actions(button(t("Look again", "تحقق مجددًا"), () => draw(), "quiet"))] : []),
-    );
-  };
-  void draw();
-  return box;
 }
 /// On a friend's card, only when they chose to tell.
 const worksLine = (f) => Array.isArray(f.look?.works)

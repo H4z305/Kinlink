@@ -138,7 +138,7 @@ pub(super) async fn window(ep: &Endpoint, s: &Shared, a: &[String]) -> Result<Va
     };
     let view = |s: &Shared| {
         let st = s.lock().unwrap();
-        json!({"online":st.online(&id),"met":st.peers[&id].social.met(),"look":st.looks.get(&id).map(Look::view)})
+        json!({"online":st.online(&id),"met":st.peers[&id].social.met_or_unknown(),"look":st.looks.get(&id).map(Look::view)})
     };
     match a[0].as_str() {
         // The answer is what counts here, also when there is none.

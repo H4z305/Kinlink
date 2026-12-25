@@ -651,6 +651,7 @@ WZ.ais = async () => {
               "Nothing found in PATH. That's fine: tick what you use.",
               "لم يُعثر على شيء في PATH، ولا بأس، حدّد ما تستخدمه.",
             ),
+        wizDetect.more?.length ? [" ", t([" Also here: ", ltr(wizDetect.more.join(", ")), ". You find them under My AIs."], [" ويوجد أيضًا: ", ltr(wizDetect.more.join(", ")), ". تجدها في صفحة أدواتي الذكية."])] : "",
       ),
     );
   }
@@ -659,15 +660,18 @@ WZ.ais = async () => {
     {
       tag: pill(t("Optional", "اختياري"), "plain"),
       sub: t(
-        "Kinlink checks the folders in your PATH for names such as claude.exe or codex.cmd. It doesn't run them, open them or read anything else.",
-        "يبحث Kinlink في مجلدات PATH عن أسماء ملفات مثل claude.exe أو codex.cmd، دون تشغيلها أو فتحها أو قراءة أي شيء آخر.",
+        "Kinlink checks the folders where programs are installed for names such as claude.exe or codex.cmd. It doesn't run them or open them. It asks Ollama and LM Studio on this PC which models they have.",
+        "يبحث Kinlink في مجلدات البرامج عن أسماء ملفات مثل claude.exe أو codex.cmd دون تشغيلها أو فتحها، ويسأل Ollama وLM Studio على هذا الجهاز عن النماذج المتوفرة.",
       ),
     },
     row(
       button(
         wizDetect ? t("Look again", "ابحث مجددًا") : t("Look for AI tools", "ابحث الآن"),
         async () => {
-          wizDetect = await engine("detect");
+          const [seen, all] = await Promise.all([engine("detect"), aisFound()]);
+          // The same list as the page My AIs, in the words of this question.
+          const known = { claude: "claude", "claude-app": "claude", codex: "codex", gemini: "gemini", copilot: "copilot", ollama: "local", lmstudio: "local" };
+          wizDetect = { ...seen, findings: [...(seen?.findings || []), ...all.filter((f) => known[f.id]).map((f) => ({ tool: known[f.id] }))], more: all.filter((f) => !known[f.id]).map((f) => f.name) };
           await show(0);
         },
         "",

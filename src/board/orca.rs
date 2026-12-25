@@ -39,10 +39,6 @@ const START: Duration = Duration::from_secs(240);
 const MAX: u64 = 4 << 20;
 /// What Orca must know for the board to work. Read from `orca status`.
 const NEEDS: [&str; 3] = ["orchestration.contract.v1", "orchestration.worker-launch-preferences.v1", "orchestration.worker-stop-verdict.v1"];
-/// Agents Kinlink has a name for. A friend only ever hears of these.
-pub(in crate) const KINDS: [&str; 10] =
-    ["claude", "codex", "gemini", "antigravity", "copilot", "cursor", "opencode", "grok", "pi", "muse"];
-
 fn text(v: &Value, most: usize) -> String {
     let mut s = review::coded(v.as_str().unwrap_or_default());
     s.retain(|c| !c.is_control() || c == '\n');
@@ -112,6 +108,10 @@ pub(crate) fn plain(exe: &Path) -> Command {
 /// For other programs than Orca. True when it said it worked.
 pub(crate) fn run_child(c: Command, limit: Duration) -> Option<bool> {
     run(c, None, limit).ok().map(|(ok, _)| ok)
+}
+/// The kinds of agents Orca finds installed. The word says why there is no answer.
+pub(crate) fn orca_agents() -> Result<Vec<String>, &'static str> {
+    Ok(Cli::find().and_then(|c| c.agents()).map_err(|f| f.word())?.into_iter().map(|a| a.0).collect())
 }
 /// Every folder Orca knows on this PC, by name and path. Nothing else of its answer is kept: not what agents were asked or
 /// said, and no pairing code. The word says why there is no answer.

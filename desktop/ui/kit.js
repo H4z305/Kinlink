@@ -13,8 +13,23 @@ const western = (v) =>
   String(v)
     .replace(/[٠-٩۰-۹]/g, (d) => String(d.charCodeAt(0) & 15))
     .replace(/[\u202a-\u202e\u2066-\u2069]/g, "");
-const rpc = (...args) =>
-  window.__TAURI_INTERNALS__.invoke("request", { args: args.map(String) });
+/// Going to another page never waits for what the old page is doing. That goes on in the background, but it has no voice any
+/// more: once an answer comes for an action the owner has left, the words that follow it can't show a page or a message.
+/// `turn` numbers the owner's actions, `abandoned` holds those they left while they ran, and -1 stands for whatever such a
+/// one still asks for. Every answer decides for itself, because others may arrive at the same moment.
+let turn = 0,
+  left = false;
+const abandoned = new Set([-1]),
+  settled = new MessageChannel();
+// What follows from an answer runs before the next message is heard.
+settled.port1.onmessage = () => (left = false);
+const rpc = (...args) => {
+  const mine = left ? -1 : working ? turn : 0;
+  return window.__TAURI_INTERNALS__.invoke("request", { args: args.map(String) }).finally(() => {
+    left = abandoned.has(mine);
+    if (left) settled.port2.postMessage(0);
+  });
+};
 const panel = $("#page"),
   note = $("#note");
 function el(tag, ...children) {
@@ -127,6 +142,12 @@ const ICONS = {
   // A board with three lanes.
   projects: ["M4 5h16v14H4z", "M9.4 5v14", "M14.7 5v14"],
   back: ["m14.5 6-6 6 6 6"],
+  home: ["M4 11.5 12 4.5l8 7", "M6 10v9.5h12V10", "M10 19.5v-5h4v5"],
+  // Several minds, one line to each.
+  ais: [[12, 12, 2.6], [5, 6, 1.8], [19, 6, 1.8], [5, 18, 1.8], [19, 18, 1.8], "m6.4 7.2 3.6 3M17.6 7.2l-3.6 3M6.4 16.8l3.6-3M17.6 16.8l-3.6-3"],
+  more: [[5.5, 12, 1.2], [12, 12, 1.2], [18.5, 12, 1.2]],
+  sun: [[12, 12, 3.6], "M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M6 18l1.4-1.4M16.6 7.4 18 6"],
+  screen: ["M4 5.5h16v10.5H4z", "M9 19.5h6", "M12 16v3.5"],
   // Steps that follow each other: one leads to two.
   boards: ["M4 9.5h5v5H4z", "M15 4.5h5v5h-5z", "M15 14.5h5v5h-5z", "M9 12h3", "M15 7h-3v10h3"],
   star: ["m12 4 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8z"],
@@ -163,6 +184,7 @@ function icon(name, size = 20) {
 
 // Status messages: success fades on its own, errors stay until the next action.
 function say(msg, error = false) {
+  if (left) return;
   clearTimeout(noteTimer);
   note.className = error ? "note error" : "note";
   note.replaceChildren(...[msg].flat());
@@ -185,21 +207,26 @@ function fail(err, e) {
   );
 }
 const WORKING = () => t("Working…", "جارٍ التنفيذ…");
-async function act(fn, err) {
-  if (working) return;
+/// `go`: the owner leaves for another page. That works at once, whatever is still running.
+async function act(fn, err, go = false) {
+  if (working && !go) return;
+  if (working) abandoned.add(turn);
+  const mine = ++turn;
   working = true;
+  left = false;
   if (note.classList.contains("error")) note.replaceChildren();
   const slow = setTimeout(() => {
-    if (!note.textContent) say(WORKING());
+    if (mine === turn && !note.textContent) say(WORKING());
   }, 300);
   document.body.setAttribute("aria-busy", "true");
   try {
     await fn();
-    if (note.textContent === WORKING()) note.replaceChildren();
+    if (mine === turn && note.textContent === WORKING()) note.replaceChildren();
   } catch (e) {
-    if (!e?.shown) fail(err, e);
+    if (mine === turn && !e?.shown) fail(err, e);
   } finally {
     clearTimeout(slow);
+    if (mine !== turn) return;
     working = false;
     document.body.removeAttribute("aria-busy");
   }
@@ -420,6 +447,7 @@ function share(v, copyLabel) {
   );
 }
 function confirmAction(title, detail, confirmLabel, fn, tone = "danger") {
+  if (left) return;
   const d = $("dialog");
   const cancel = button(t("Cancel", "تراجع"), () => d.close());
   d.replaceChildren(

@@ -160,12 +160,12 @@ const statusPill = (f, looking) =>
         ? pill(t("Checking…", "جارٍ التحقق…"), "plain")
         : f.met === false
           ? pill(t("Never connected yet", "لم يتصل بعد"), "warn")
-        : pill(t("Not connected", "غير متصل"));
+        : pill(f.met === null ? t("Not connected now", "غير متصل الآن") : t("Not connected", "غير متصل"));
 /// What stands between you two, if anything. An absent friend is not a problem to solve.
 function statusLine(f) {
   const look = f.look, code = look?.why;
   if (!look || f.paused || f.reach === false) return null;
-  if (code && (code !== "offline" || f.met === false)) return row(icon("alert", 18), reasonText(code, f), reasonAction(code, f, null, "quiet"));
+  if (code && (code !== "offline" || f.met === false)) return row(icon("alert", 18), reasonText(code, f), f.met === false && code === "different_connection" ? null : reasonAction(code, f, null, "quiet"));
   if (Math.abs(look.clock ?? 0) > 300) return row(icon("alert", 18), reasonText("clock_off", f), reasonAction("clock_off", f, null, "quiet"));
   if (look.old) return row(icon("alert", 18), el("span", t([text(f.alias), " has an older Kinlink. Ask them to update for everything to work."], ["لدى ", text(f.alias), " إصدار أقدم من Kinlink. اطلب منه التحديث ليعمل كل شيء."])));
   if (f.trust === "trusted" && look.trusts === false) return row(icon("alert", 18), reasonText("not_trusted_by_friend", f), askTrustButton(f, "quiet"));
@@ -235,6 +235,7 @@ function testConnection(f) {
     );
   };
   // The same check under the name of what it is for: it finds the cause and offers the button.
-  const broken = f.met === false || f.reach === false;
-  return { out, open: button(broken ? t("Fix connection", "إصلاح الاتصال") : t("Test connection", "فحص الاتصال"), run, broken && f.reach !== false ? "primary" : "") };
+  // Where a warning above has that button already, this one keeps its own name.
+  const broken = f.met === false && f.reach !== false;
+  return { out, open: button(broken ? t("Fix connection", "إصلاح الاتصال") : t("Test connection", "فحص الاتصال"), run, broken ? "primary" : "") };
 }

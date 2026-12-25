@@ -107,6 +107,7 @@ pub fn pick_folder(hwnd: isize) -> Result<serde_json::Value> {
 
 pub type Filter = (&'static str, &'static str);
 pub const MEDIA: Filter = ("Pictures and PDFs", "*.png;*.jpg;*.jpeg;*.webp;*.pdf");
+pub const PROGRAMS: Filter = ("Programs", "*.exe;*.cmd");
 pub const CALENDAR: Filter = ("Calendar files", "*.ics");
 /// The standard Windows file picker for one file. Returns the path, or null on cancel.
 /// Nothing is read here; the daemon checks size and type itself.

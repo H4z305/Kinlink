@@ -164,6 +164,7 @@ function usageBody(q, said) {
   }
   if (manual.observed_at) parts.push(usageAccount(t("Entered by you", "أدخلتها بنفسك"), manual));
   if (!parts.length) parts.push(hint(t("No Codex or Claude Code on this PC. You can enter the numbers of any other tool yourself.", "لا يوجد Codex أو Claude Code على هذا الجهاز. يمكنك إدخال أرقام أي أداة أخرى بنفسك."), "muted"));
+  if (q.others?.length) parts.push(help(t(["Not readable: ", ltr(q.others.join(", ")), ". These don't tell other programs what is left."], ["لا يمكن قراءتها: ", ltr(q.others.join(", ")), ". لا تخبر هذه الأدوات غيرها بما تبقّى."])));
   return [...parts, usageByHand(manual)];
 }
 function usageCard(q, r) {
@@ -175,7 +176,7 @@ function usageCard(q, r) {
     let said = "odd";
     try {
       said = (await rpc("usage", "refresh", how)).codex;
-      q = await rpc("quota");
+      q = { ...(await rpc("quota")), others: q.others };
     } finally {
       if (r === revision) paint(q, said);
     }
@@ -386,6 +387,9 @@ function checksCard(r) {
 function adviceCard(q) {
   const adv = q.advice, pool = q.pools?.[adv?.pool];
   if (!adv || !pool?.observed_at || pool.stale) return null;
+  // Advice to use one that isn't here, or has nothing left, helps nobody. The Workers page suggests one that is ready.
+  if (q.tools?.[adv.pool] === "not_installed" || ["stop_pool", "blocked_step_down"].includes(adv.action))
+    return card(t("Advice for everyday work", "توصية للعمل اليومي"), {}, hint(t(["Your routing table names ", label(POOLS, adv.pool), ", which has little allowance left or isn't here. The Workers page suggests one that is ready."], ["يسمي جدول التوجيه لديك ", label(POOLS, adv.pool), "، وقد تبقّى القليل من حصته أو أنه غير موجود هنا. تقترح صفحة العمّال أداة جاهزة."])), actions(button(t("Open Workers", "فتح العمّال"), () => show(WORKERS_PAGE), "", E.page)));
   const [aen, aar, tone] = ACTIONS[adv.action] || [adv.action, adv.action, ""];
   const task = TASKS[adv.task] || [adv.task, adv.task];
   return card(
@@ -409,7 +413,8 @@ function adviceCard(q) {
 }
 async function doctor(out, r) {
   // Neither half waits for the other.
-  const q = await rpc("quota").catch(() => null);
+  const [q, found] = await Promise.all([rpc("quota").catch(() => null), aisFound()]);
+  if (q) q.others = found.filter((f) => f.kind === "folder" && !["claude", "codex"].includes(f.id)).map((f) => f.name);
   out.append(
     ...(q ? [usageCard(q, r), adviceCard(q)].filter(Boolean) : [card(t("Usage limits", "حدود الاستخدام"), {}, hint(t("The usage numbers can't be read right now. The checks below still work.", "تتعذّر قراءة أرقام الاستهلاك الآن، وتبقى الفحوص أدناه تعمل.")), actions(button(t("Try again", "إعادة المحاولة"), () => show(5))))]),
     checksCard(r),

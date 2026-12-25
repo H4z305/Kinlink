@@ -215,7 +215,7 @@ function bridge([lang, theme]) {
     await page.evaluate(() => show(2));
     await see(T("You can't reach each other", "لا يستطيع أحدكما الوصول إلى الآخر"));
     await snap("friend-differs");
-    await page.evaluate(() => show(6));
+    await page.evaluate(() => ((settingsAt = "connection"), show(6)));
     const relay = page.locator("#relay-settings");
     for (const value of ["n0", "private", "lan", "disabled"]) {
       await relay.locator("select").selectOption(value);
@@ -229,17 +229,18 @@ function bridge([lang, theme]) {
     // The daily look for updates is in plain sight and can be turned off.
     const daily = page.getByRole("switch", { name: T("Look for updates once a day", "ابحث عن تحديثات مرة كل يوم") });
     await page.evaluate(() => document.querySelector("dialog").close());
+    await page.locator('.jumps [data-to="about"]').click();
     assert(await daily.isChecked());
     await page.locator("article", { has: daily }).screenshot({ path: path.join(out, `settings-updates-${lang}-${theme}.png`) });
     await daily.uncheck();
     await page.waitForFunction(() => calls.some((c) => c.join() === "update,auto,off"));
     // Removing a friend asks about the relay, and only a yes takes them off.
     await load({ relay: "self_hosted(https://kinlink-relay.example.workers.dev/)", host: { hosting: true }, friends: [{ ...sam, via: "own", reach: true }] });
-    await page.evaluate(() => show(6));
+    await page.evaluate(() => ((settingsAt = "connection"), show(6)));
     await page.locator("#relay-settings").scrollIntoViewIfNeeded();
     await snap("settings-hosting", "#relay-settings");
     await page.evaluate(() => show(2));
-    await press(T("Revoke", "إلغاء الإقران"));
+    await press(T("Unpair", "إلغاء الإقران"));
     await page.locator("dialog").getByRole("button", { name: T("Unpair", "إلغاء الإقران"), exact: true }).click();
     await see(T("Take them off your relay too?", "إزالته من خادمك الوسيط أيضًا؟"));
     assert.deepEqual(await hostCalls(), []);

@@ -415,6 +415,19 @@ impl Store {
         }
         Ok(json!(log))
     }
+    /// When something last came in from this friend, by the history. What only went out proves nothing.
+    pub fn heard(&self, id: &str) -> Result<Option<u64>> {
+        let mut q = self.db.prepare("SELECT t,body FROM records WHERE peer=? AND routine=1 ORDER BY t DESC LIMIT 500")?;
+        let mut rows = q.query([id])?;
+        while let Some(r) = rows.next()? {
+            let t: u64 = r.get(0)?;
+            let Ok(v) = self.read::<Value>(&t.to_string(), r.get(1)?) else { continue };
+            if v["event"].as_str().is_some_and(|e| e.starts_with("in ")) {
+                return Ok(Some(t));
+            }
+        }
+        Ok(None)
+    }
     pub fn peers(&self) -> Result<HashMap<String, Peer>> {
         let mut q = self.db.prepare("SELECT id,body FROM peers")?;
         let mut rows = q.query([])?;

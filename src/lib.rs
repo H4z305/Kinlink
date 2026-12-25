@@ -12,6 +12,8 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 #[cfg(windows)]
+pub mod ais;
+#[cfg(windows)]
 pub mod board;
 pub mod doctor;
 mod feedback;
@@ -319,7 +321,7 @@ impl State {
                 let active = self.peers.iter().filter(|(_, p)| p.real());
                 let friends = active.map(|(id, p)| {
                     let snoozed = (p.snoozed_until > now()).then_some(p.snoozed_until);
-                    Ok(json!({"id":id,"alias":p.alias,"trust":p.trust,"online":self.online(id),"met":p.social.met(),"look":self.looks.get(id).map(standing::Look::view),"asked":p.asked > 0,"paused":self.store.paused(id)?,"manual":self.store.manual(id)?,
+                    Ok(json!({"id":id,"alias":p.alias,"trust":p.trust,"online":self.online(id),"met":p.social.met_or_unknown(),"look":self.looks.get(id).map(standing::Look::view),"asked":p.asked > 0,"paused":self.store.paused(id)?,"manual":self.store.manual(id)?,
                         "snoozedUntil":snoozed,"activity":self.store.activity(id)?,"via":p.via.as_ref().map(reach::Via::kind),"reach":self.may_reach(id)}))
                 });
                 Ok(Value::Array(friends.collect::<Result<_>>()?))
@@ -485,7 +487,12 @@ pub async fn run(home: &Path, n0: bool, unpaired_relay: bool) -> Result<()> {
     store.purge()?;
     // A tour that was cut short leaves nothing behind.
     practice::sweep(home, &store)?;
-    let peers = store.peers()?;
+    let mut peers = store.peers()?;
+    for (id, p) in peers.iter_mut().filter(|(_, p)| p.real() && !p.social.met()) {
+        if p.social.recall(store.heard(id)?) {
+            store.save(id, p)?;
+        }
+    }
     project::upgrade(&store, &key.public().to_string())?;
     if config.relay.starts_with("self_hosted(") && !unpaired_relay {
         ensure!(
